@@ -217,6 +217,24 @@
         height: 420px;
       }
     }
+    /* وضع ملء الشاشة لخريطة العمليات */
+    #mapSection.map-fullscreen-active {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      margin: 0;
+      border-radius: 0;
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+      width: 100vw;
+      height: 100dvh;
+    }
+    #mapSection.map-fullscreen-active #opsMap {
+      flex: 1 1 auto;
+      height: 100% !important;
+      min-height: 0;
+    }
     .leaflet-popup-content-wrapper {
       border-radius: 12px !important;
       font-family: 'El Messiri', 'Tajawal', sans-serif !important;
@@ -458,6 +476,11 @@
             </button>
           </div>
 
+          <button type="button" id="desktopFullscreenBtn" onclick="toggleAppFullscreen()" class="btn-official w-full bg-black/25 hover:bg-black/40 text-white border border-moi-gold/35 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer">
+            <svg id="desktopFullscreenIcon" class="w-4 h-4 text-moi-goldLight" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
+            <span id="desktopFullscreenLabel">تكبير الشاشة</span>
+          </button>
+
           <button type="button" id="desktopLockNowBtn" onclick="lockAppNow()" class="hidden btn-official w-full bg-amber-900/50 hover:bg-amber-800/70 text-amber-100 border border-amber-400/40 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             <span>قفل الشاشة فوراً</span>
@@ -504,6 +527,9 @@
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="mobileFullscreenBtn" onclick="toggleAppFullscreen()" title="تكبير الشاشة" aria-label="تكبير الشاشة" class="w-8 h-8 rounded-xl bg-black/25 border border-moi-gold/40 text-moi-goldLight flex items-center justify-center cursor-pointer">
+              <svg id="mobileFullscreenIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
+            </button>
             <button type="button" onclick="togglePrivacyMode()" title="إخفاء/إظهار الإحداثيات" class="w-8 h-8 rounded-xl bg-black/25 border border-white/20 text-slate-200 flex items-center justify-center">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
             </button>
@@ -604,6 +630,10 @@
               <button type="button" onclick="fitMapToPoints(true)" class="px-3 py-2 rounded-xl bg-moi-primary hover:bg-moi-emerald text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm transition">
                 <svg class="w-4 h-4 text-moi-goldLight" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
                 <span>تكبير على النقاط</span>
+              </button>
+              <button type="button" id="mapFullscreenBtn" onclick="toggleMapFullscreen()" title="تكبير الخريطة بملء الشاشة" class="px-3 py-2 rounded-xl bg-moi-goldSoft hover:bg-moi-gold/30 text-moi-primary border border-moi-gold/50 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
+                <svg id="mapFullscreenIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
+                <span id="mapFullscreenLabel">ملء الشاشة</span>
               </button>
               <button type="button" onclick="toggleMapSection()" aria-label="إخفاء الخريطة" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -1198,6 +1228,7 @@
       setupFileInputAndDnD();
       setupIdleAutoLock();
       setupMobileSidebarInteractions();
+      setupFullscreenListeners();
 
       const meta = getSecurityMeta();
       if (meta && meta.enabled) {
@@ -1288,8 +1319,98 @@
         if (window.innerWidth >= 1024 && isMobileSidebarOpen) closeMobileSidebar();
       });
       window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && isMobileSidebarOpen) closeMobileSidebar();
+        if (e.key === 'Escape') {
+          if (isMobileSidebarOpen) closeMobileSidebar();
+          if (isMapFullscreen) toggleMapFullscreen(false);
+        }
       });
+    }
+
+    // ==================== تكبير الشاشة (ملء الشاشة للتطبيق والخريطة) ====================
+    let isMapFullscreen = false;
+
+    const ICON_ENTER_FS = '<path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>';
+    const ICON_EXIT_FS = '<path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>';
+
+    function isAppInFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+    }
+
+    async function toggleAppFullscreen() {
+      const docEl = document.documentElement;
+      try {
+        if (!isAppInFullscreen()) {
+          if (docEl.requestFullscreen) {
+            await docEl.requestFullscreen();
+          } else if (docEl.webkitRequestFullscreen) {
+            await docEl.webkitRequestFullscreen();
+          } else if (docEl.msRequestFullscreen) {
+            await docEl.msRequestFullscreen();
+          } else {
+            showToast('متصفحك لا يدعم وضع ملء الشاشة التلقائي.', 'warning');
+            return;
+          }
+        } else {
+          if (document.exitFullscreen) {
+            await document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            await document.webkitExitFullscreen();
+          } else if (document.msExitFullscreen) {
+            await document.msExitFullscreen();
+          }
+        }
+      } catch (err) {
+        console.warn('Fullscreen toggle failed:', err);
+        showToast('تعذر تفعيل ملء الشاشة في وضع المعاينة الحالي؛ يعمل مباشرة عند فتح الموقع على الجوال أو المتصفح.', 'warning');
+      } finally {
+        updateFullscreenUI();
+      }
+    }
+
+    function updateFullscreenUI() {
+      const active = isAppInFullscreen();
+      const dLabel = document.getElementById('desktopFullscreenLabel');
+      const dIcon = document.getElementById('desktopFullscreenIcon');
+      const mIcon = document.getElementById('mobileFullscreenIcon');
+      const mBtn = document.getElementById('mobileFullscreenBtn');
+
+      if (dLabel) dLabel.textContent = active ? 'تصغير الشاشة' : 'تكبير الشاشة';
+      if (dIcon) dIcon.innerHTML = active ? ICON_EXIT_FS : ICON_ENTER_FS;
+      if (mIcon) mIcon.innerHTML = active ? ICON_EXIT_FS : ICON_ENTER_FS;
+      if (mBtn) {
+        mBtn.title = active ? 'تصغير الشاشة' : 'تكبير الشاشة';
+        mBtn.setAttribute('aria-label', active ? 'تصغير الشاشة' : 'تكبير الشاشة');
+      }
+
+      if (leafletMap && !document.getElementById('mapSection').classList.contains('hidden')) {
+        setTimeout(() => leafletMap.invalidateSize({ animate: false }), 150);
+      }
+    }
+
+    function setupFullscreenListeners() {
+      ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(evt => {
+        document.addEventListener(evt, updateFullscreenUI);
+      });
+      updateFullscreenUI();
+    }
+
+    function toggleMapFullscreen(forceState = null) {
+      const sec = document.getElementById('mapSection');
+      if (!sec) return;
+      isMapFullscreen = (forceState !== null) ? forceState : !isMapFullscreen;
+      sec.classList.toggle('map-fullscreen-active', isMapFullscreen);
+      document.body.style.overflow = isMapFullscreen ? 'hidden' : '';
+
+      const lbl = document.getElementById('mapFullscreenLabel');
+      const icn = document.getElementById('mapFullscreenIcon');
+      if (lbl) lbl.textContent = isMapFullscreen ? 'تصغير الخريطة' : 'ملء الشاشة';
+      if (icn) icn.innerHTML = isMapFullscreen ? ICON_EXIT_FS : ICON_ENTER_FS;
+
+      if (leafletMap) {
+        requestAnimationFrame(() => {
+          setTimeout(() => leafletMap.invalidateSize({ animate: false }), 120);
+        });
+      }
     }
 
     // ==================== PWA والعمل بدون إنترنت ====================
@@ -2444,6 +2565,7 @@
     function toggleMapSection() {
       const sec = document.getElementById('mapSection');
       const willShow = sec.classList.contains('hidden');
+      if (!willShow && isMapFullscreen) toggleMapFullscreen(false);
       sec.classList.toggle('hidden');
       if (willShow) {
         initLeafletMap();
