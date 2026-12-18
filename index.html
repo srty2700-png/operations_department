@@ -235,6 +235,17 @@
       height: 100% !important;
       min-height: 0;
     }
+    .qr-crisp {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    #viewerMiniMap {
+      height: 210px;
+      width: 100%;
+      border-radius: 12px;
+      direction: ltr;
+      z-index: 1;
+    }
     .leaflet-popup-content-wrapper {
       border-radius: 12px !important;
       font-family: 'El Messiri', 'Tajawal', sans-serif !important;
@@ -680,7 +691,6 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3">
                 <select id="masterQrMode" onchange="renderMasterQR()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 focus:border-moi-primary outline-none">
                   <option value="viewer">شاشة عرض نقاط الملف + تنزيل KML لألبن كويست</option>
-                  <option value="gmaps">فتح جميع النقاط على خرائط جوجل</option>
                   <option value="text">قائمة نصية بالإحداثيات (يعمل بدون إنترنت)</option>
                   <option value="kml">كود KML مختصر مباشر داخل الرمز</option>
                 </select>
@@ -714,10 +724,11 @@
 
             <!-- صيغة محتوى QR -->
             <select id="qrFormatSelect" onchange="updateUI()" class="md:w-80 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 focus:border-moi-primary outline-none">
-              <option value="alpine_https" selected>صيغة QR: ألبن كويست برو الرسمي (رابط + اسم النقطة)</option>
-              <option value="alpine_geo">صيغة QR: بروتوكول geo: (اختيار ألبن كويست مباشرة)</option>
-              <option value="alpine_intent">صيغة QR: فتح إجباري في ألبن كويست برو (Intent)</option>
-              <option value="gmaps">صيغة QR: رابط خرائط جوجل المباشر</option>
+              <option value="alpine_bridge" selected>صيغة QR: بوابة ألبن كويست المباشرة (الاسم + فتح مباشر)</option>
+              <option value="alpine_ldks">صيغة QR: رابط ألبن كويست الرسمي (geo.ldks.net)</option>
+              <option value="alpine_https">صيغة QR: رابط خرائط مع اسم النقطة</option>
+              <option value="alpine_geo">صيغة QR: بروتوكول geo: (يعمل بدون إنترنت)</option>
+              <option value="alpine_intent">صيغة QR: فتح إجباري Intent (للماسح المدمج)</option>
               <option value="coords">صيغة QR: إحداثيات نصية فقط (للنسخ)</option>
               <option value="mgrs">صيغة QR: إحداثيات عسكرية (MGRS + Lat/Lng)</option>
             </select>
@@ -964,21 +975,107 @@
   </div>
 
   <!-- ==================== نافذة العارض الشامل لنقاط الملف (عند مسح Master QR) ==================== -->
-  <div id="viewerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onclick="if(event.target===this) closeViewerModal()">
-    <div class="app-card w-full max-w-lg p-5 shadow-2xl border-moi-gold/50 max-h-[88vh] flex flex-col">
-      <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-        <div>
-          <h3 id="viewerTitle" class="text-base font-bold text-moi-primary">نقاط ملف العمليات</h3>
+  <div id="viewerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm" onclick="if(event.target===this) closeViewerModal()">
+    <div class="app-card w-full max-w-lg p-4 sm:p-5 shadow-2xl border-moi-gold/50 max-h-[94vh] flex flex-col">
+      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 shrink-0">
+        <div class="min-w-0">
+          <h3 id="viewerTitle" class="text-base font-bold text-moi-primary truncate">نقاط ملف العمليات</h3>
           <p id="viewerSubtitle" class="text-xs text-slate-500"></p>
         </div>
-        <button type="button" onclick="closeViewerModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">✕</button>
+        <button type="button" onclick="closeViewerModal()" aria-label="إغلاق" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 cursor-pointer">✕</button>
       </div>
-      <div id="viewerPointsList" class="flex-1 overflow-y-auto py-3 space-y-2"></div>
-      <div class="pt-3 border-t border-slate-100 flex gap-2">
-        <button type="button" onclick="downloadKmlFile(activeViewerData.points, activeViewerData.fileName || 'نقاط_العمليات')" class="btn-official flex-1 bg-moi-primary text-white text-xs font-bold cursor-pointer">
-          تنزيل ملف KML لألبن كويست برو
+
+      <!-- خريطة مصغرة تعرض جميع النقاط المستلمة من QR فوراً -->
+      <div id="viewerMiniMap" class="mt-2.5 border border-slate-200 shrink-0"></div>
+
+      <!-- بطاقة الفتح المباشر لجميع النقاط في ألبن كويست برو -->
+      <div class="mt-2.5 p-3 rounded-2xl bg-moi-primary/5 border border-moi-primary/25 space-y-2 shrink-0">
+        <div class="text-xs font-bold text-moi-primary">لإرسال جميع النقاط إلى ألبن كويست:</div>
+        <button type="button" onclick="shareViewerKmlToAlpineQuest()" class="btn-official w-full bg-moi-primary hover:bg-moi-emerald text-white text-xs font-bold flex items-center justify-center gap-2 shadow cursor-pointer">
+          <svg class="w-4 h-4 text-moi-goldLight" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7M16 6l-4-4-4 4m4-4v14"/></svg>
+          <span>إرسال ملف KML واختيار ألبن كويست</span>
         </button>
-        <button type="button" onclick="closeViewerModal()" class="btn-official bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">إغلاق</button>
+        <div class="text-[10px] text-slate-500">ستظهر قائمة التطبيقات المتوافقة؛ اختر ألبن كويست لاستيراد جميع النقاط. إذا لم يظهر، نزّل الملف وافتحه من مدير الملفات بواسطة ألبن كويست.</div>
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+          <label for="viewerAlpinePkgSelect" class="text-[11px] font-bold text-slate-700 shrink-0">نسخة ألبن كويست بجوالك:</label>
+          <select id="viewerAlpinePkgSelect" onchange="setPreferredAlpinePackage(this.value); openViewerModal(activeViewerData);" class="flex-1 px-2.5 py-1.5 rounded-lg border border-moi-primary/30 bg-white text-[11px] font-bold text-moi-primary outline-none">
+            <option value="psyberia.alpinequest.full">ألبن كويست برو (المدفوعة / Full)</option>
+            <option value="psyberia.alpinequest.free">ألبن كويست لايت / المعدّلة (Lite / Mod)</option>
+            <option value="net.psyberia.offlinemaps">All-In-One OfflineMaps</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="viewerPointsList" class="flex-1 overflow-y-auto py-2.5 space-y-2 min-h-[110px]"></div>
+
+      <div class="pt-2.5 border-t border-slate-100 grid grid-cols-2 gap-2 shrink-0">
+        <button type="button" onclick="importViewerPointsToApp()" class="btn-official bg-moi-gold hover:bg-moi-goldLight text-moi-dark text-xs font-bold cursor-pointer">
+          حفظ النقاط في جهازي
+        </button>
+        <button type="button" onclick="closeViewerModal()" class="btn-official bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== نافذة بوابة الفتح المباشر في ألبن كويست برو (عند مسح QR نقطة فردية) ==================== -->
+  <div id="aqBridgeModal" class="hidden fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onclick="if(event.target===this) closeAqBridgeModal()">
+    <div class="app-card w-full max-w-md p-5 sm:p-6 shadow-2xl border-t-4 border-t-moi-gold text-center max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-moi-goldSoft text-moi-primary">بوابة ألبن كويست برو المباشرة</span>
+        <button type="button" onclick="closeAqBridgeModal()" aria-label="إغلاق" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <div class="w-16 h-14 mx-auto mb-2.5 logo-slot flex items-center justify-center"></div>
+      <h3 id="aqBridgeName" class="text-lg font-extrabold text-moi-primary mb-1.5">موقع إحداثيات</h3>
+
+      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 mb-3 text-xs font-mono text-slate-700 space-y-1" dir="ltr">
+        <div id="aqBridgeCoords" class="font-bold text-slate-900"></div>
+        <div id="aqBridgeMgrs" class="text-[11px] text-moi-primary"></div>
+        <div id="aqBridgeUtm" class="text-[11px] text-slate-500"></div>
+      </div>
+
+      <!-- تنبيه يظهر تلقائياً إذا كانت النسخة المختارة غير مثبتة بهذا المعرّف -->
+      <div id="aqBridgeFallbackAlert" class="hidden mb-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold text-right leading-relaxed"></div>
+
+      <div class="flex flex-col gap-2">
+        <a id="aqBridgeProBtn" href="#" onclick="setPreferredAlpinePackage('psyberia.alpinequest.full')" class="btn-official w-full bg-moi-primary hover:bg-moi-emerald text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg">
+          <svg class="w-5 h-5 text-moi-goldLight shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>فتح في ألبن كويست برو (النسخة الكاملة / Pro)</span>
+        </a>
+
+        <a id="aqBridgeFreeBtn" href="#" onclick="setPreferredAlpinePackage('psyberia.alpinequest.free')" class="btn-official w-full bg-moi-gold hover:bg-moi-goldLight text-moi-dark font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>فتح في ألبن كويست (نسخة Lite / المعدّلة)</span>
+        </a>
+
+        <button type="button" onclick="downloadAqBridgeKml()" class="btn-official w-full bg-emerald-50 hover:bg-emerald-100 text-moi-primary border border-emerald-300 font-bold text-xs cursor-pointer">
+          تنزيل ملف KML للنقطة (يفتح في أي نسخة ألبن كويست مضمون 100%)
+        </button>
+
+        <div class="grid grid-cols-2 gap-2">
+          <a id="aqBridgeGeoBtn" href="#" class="btn-official bg-slate-100 hover:bg-slate-200 text-moi-primary border border-slate-200 font-bold text-[11px] flex items-center justify-center">
+            فتح بديل (geo ← ألبن)
+          </a>
+          <button type="button" onclick="copyAqBridgeCoords()" class="btn-official bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold text-[11px] cursor-pointer">
+            نسخ الإحداثيات
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <button type="button" onclick="saveBridgePointToApp()" class="btn-official bg-white hover:bg-slate-50 text-moi-primary border border-slate-300 font-bold text-xs cursor-pointer">
+            حفظ في نقاطي
+          </button>
+          <a id="aqBridgeGmapsBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-official bg-white hover:bg-slate-50 text-slate-500 border border-slate-200 font-bold text-xs flex items-center justify-center">
+            خرائط جوجل (احتياطي)
+          </a>
+        </div>
+
+        <details class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-600 text-right mt-1">
+          <summary class="font-bold text-moi-primary cursor-pointer select-none">هل يفتح رابط geo في خرائط جوجل بدلاً من ألبن كويست؟</summary>
+          <p class="mt-1.5 leading-relaxed">
+            على جوال أندرويد افتح: <strong>الإعدادات</strong> ← <strong>التطبيقات</strong> ← <strong>خرائط جوجل (Maps)</strong> ← <strong>تعيين كافتراضي</strong> ← اضغط <strong>مسح الإعدادات الافتراضية</strong> وأوقف <strong>فتح الروابط المدعومة</strong>.
+          </p>
+        </details>
       </div>
     </div>
   </div>
@@ -1112,17 +1209,21 @@
           <div id="qrScanResultMgrs" class="text-[11px] text-moi-primary mt-0.5"></div>
         </div>
         <div class="grid grid-cols-1 gap-2">
-          <a id="qrOpenAlpineIntentBtn" href="#" class="btn-official bg-moi-primary hover:bg-moi-emerald text-white font-bold text-xs flex items-center justify-center gap-2 text-center">
-            <span>فتح مباشر في ألبن كويست برو (AlpineQuest)</span>
+          <a id="qrOpenAlpineIntentBtn" href="#" onclick="setPreferredAlpinePackage('psyberia.alpinequest.full')" class="btn-official bg-moi-primary hover:bg-moi-emerald text-white font-bold text-xs flex items-center justify-center gap-2 text-center">
+            <span>فتح مباشر في ألبن كويست برو (Pro / الكاملة)</span>
+          </a>
+          <a id="qrOpenAlpineFreeBtn" href="#" onclick="setPreferredAlpinePackage('psyberia.alpinequest.free')" class="btn-official bg-moi-gold hover:bg-moi-goldLight text-moi-dark font-bold text-xs flex items-center justify-center gap-2 text-center">
+            <span>فتح مباشر في ألبن كويست (Lite / المعدّلة)</span>
           </a>
           <div class="grid grid-cols-2 gap-2">
-            <a id="qrOpenGeoBtn" href="#" class="btn-official bg-moi-gold hover:bg-moi-goldLight text-moi-dark font-bold text-xs flex items-center justify-center text-center">
-              فتح عبر geo:
-            </a>
+            <button type="button" onclick="if(lastScannedPoint) downloadKmlFile([lastScannedPoint], lastScannedPoint.name)" class="btn-official bg-emerald-50 hover:bg-emerald-100 text-moi-primary border border-emerald-200 font-bold text-xs cursor-pointer">
+              تنزيل KML لألبن
+            </button>
             <button type="button" onclick="saveScannedPointToApp()" class="btn-official bg-white hover:bg-slate-50 text-moi-primary border border-moi-primary/35 font-bold text-xs cursor-pointer">
               حفظ في نقاطي
             </button>
           </div>
+          <a id="qrOpenGeoBtn" href="#" class="hidden"></a>
         </div>
       </div>
 
@@ -1174,6 +1275,8 @@
     const STORAGE_KEY = 'moi_ops_kml_qr_data_v2';
     const LOGO_STORAGE_KEY = 'moi_ops_custom_logo_v1';
     const SECURITY_META_KEY = 'moi_ops_security_meta_v1';
+    const PUBLIC_URL_STORAGE_KEY = 'moi_ops_public_url_v1';
+    const ALPINE_PKG_STORAGE_KEY = 'moi_ops_alpine_pkg_v1';
     const MAX_IMPORT_FILE_BYTES = 15 * 1024 * 1024;
     const AUTO_LOCK_MS = 5 * 60 * 1000;
 
@@ -1198,6 +1301,7 @@
     let currentLogoSrc = null;
     let pendingImportData = null;
     let activeViewerData = { fileName: '', points: [] };
+    let activeBridgePoint = null;
 
     // حالة الأمان والتشفير
     let activeSessionPin = null;
@@ -1216,9 +1320,16 @@
     let mapClusters = [];
     let mapZoomCycleIdx = 0;
     let mapLastBoundsSignature = '';
+    let viewerMiniMap = null;
+    let viewerMiniMapLayer = null;
 
     // حالة PWA
     let deferredPwaPrompt = null;
+
+    // حالة ماسح QR المدمج
+    let qrScanStream = null;
+    let qrScanRafId = null;
+    let lastScannedPoint = null;
 
     // ==================== تهيئة التطبيق ====================
     window.addEventListener('DOMContentLoaded', async () => {
@@ -1588,6 +1699,114 @@
       const out = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
       return out;
+    }
+
+    function bytesToBase64Url(bytes) {
+      return bytesToB64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+
+    function base64UrlToBytes(b64url) {
+      let b64 = String(b64url || '').replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      return b64ToBytes(b64);
+    }
+
+    function isPublicUrl(url) {
+      if (!url) return false;
+      const s = String(url).trim();
+      if (!/^https?:\/\/[^/\s]+/i.test(s)) return false;
+      if (/^blob:/i.test(s)) return false;
+      if (/(usercontent\.goog|localhost|127\.0\.0\.1|0\.0\.0\.0)/i.test(s)) return false;
+      return true;
+    }
+
+    function getEffectiveAppBaseUrl() {
+      const current = window.location.href.split('#')[0].split('?')[0];
+      if (isPublicUrl(current)) {
+        try { localStorage.setItem(PUBLIC_URL_STORAGE_KEY, current); } catch {}
+        return current;
+      }
+      try {
+        const saved = localStorage.getItem(PUBLIC_URL_STORAGE_KEY);
+        if (isPublicUrl(saved)) return saved.split('#')[0].split('?')[0];
+      } catch {}
+      return '';
+    }
+
+    function isHttpHosted() {
+      return !!getEffectiveAppBaseUrl();
+    }
+
+    function getAppBaseUrl() {
+      return getEffectiveAppBaseUrl();
+    }
+
+    function savePublicAppUrlInline(inputId) {
+      const inp = document.getElementById(inputId);
+      const val = (inp?.value || '').trim();
+      if (!isPublicUrl(val)) {
+        showToast('يرجى إدخال رابط موقع صالح يبدأ بـ https:// (مثل رابط GitHub Pages الخاص بك).', 'warning');
+        return;
+      }
+      const cleanUrl = val.split('#')[0].split('?')[0];
+      try { localStorage.setItem(PUBLIC_URL_STORAGE_KEY, cleanUrl); } catch {}
+      updateUI();
+      showToast('تم حفظ رابط موقعك — رموز QR الآن تضمّن جميع النقاط بالكامل.', 'success');
+    }
+
+    function isAndroidDevice() {
+      return /android/i.test(navigator.userAgent || '');
+    }
+
+    function getPreferredAlpinePackage() {
+      try {
+        const saved = localStorage.getItem(ALPINE_PKG_STORAGE_KEY);
+        if (saved && ['psyberia.alpinequest.full', 'psyberia.alpinequest.free', 'net.psyberia.offlinemaps'].includes(saved)) {
+          return saved;
+        }
+      } catch {}
+      return 'psyberia.alpinequest.full';
+    }
+
+    function setPreferredAlpinePackage(pkg) {
+      if (!pkg) return;
+      try { localStorage.setItem(ALPINE_PKG_STORAGE_KEY, pkg); } catch {}
+    }
+
+    function getGeoHref(lat, lng, name = '') {
+      const latStr = Number(lat).toFixed(6);
+      const lngStr = Number(lng).toFixed(6);
+      const cleanName = String(name || 'موقع').replace(/[()\[\]#;]/g, ' ').trim().slice(0, 36);
+      const safeName = encodeURIComponent(cleanName);
+      return `geo:${latStr},${lngStr}?q=${latStr},${lngStr}(${safeName})`;
+    }
+
+    function buildAlpineIntentHref(lat, lng, name = '', pkg = null, useGeoScheme = false) {
+      const targetPkg = pkg || getPreferredAlpinePackage();
+      const latStr = Number(lat).toFixed(6);
+      const lngStr = Number(lng).toFixed(6);
+      const cleanName = String(name || 'موقع').replace(/[()\[\]#;]/g, ' ').trim().slice(0, 36);
+      const safeName = encodeURIComponent(cleanName);
+
+      if (!isAndroidDevice()) {
+        return getGeoHref(lat, lng, cleanName);
+      }
+
+      const base = getEffectiveAppBaseUrl();
+      const fbPart = base
+        ? `;S.browser_fallback_url=${encodeURIComponent(`${base}#aq=${latStr},${lngStr},${safeName}&aq_fb=${encodeURIComponent(targetPkg)}`)}`
+        : '';
+
+      if (useGeoScheme) {
+        return `intent:${latStr},${lngStr}?q=${latStr},${lngStr}(${safeName})#Intent;scheme=geo;action=android.intent.action.VIEW;package=${targetPkg}${fbPart};end`;
+      }
+
+      // الصيغة القياسية المتوافقة مع Chrome و Samsung Internet والمعتمدة رسمياً من AlpineQuest (تمنع فتح خرائط جوجل وتجبر التوجيه لحزمة ألبن كويست)
+      return `intent://maps.google.com/?q=loc:${latStr},${lngStr},16z(${safeName})#Intent;scheme=https;action=android.intent.action.VIEW;package=${targetPkg}${fbPart};end`;
+    }
+
+    function getAlpineQuestDirectHref(lat, lng, name = '', pkg = null) {
+      return buildAlpineIntentHref(lat, lng, name, pkg, false);
     }
 
     async function deriveAesKey(pin, saltBytes) {
@@ -2113,59 +2332,94 @@
         }
         cur = cur.parentElement;
       }
+      if (names.length === 0) {
+        cur = node.parentElement;
+        while (cur) {
+          const tag = (cur.localName || cur.tagName || '').toLowerCase();
+          if (tag === 'document') {
+            const nameEl = Array.from(cur.children).find(c => (c.localName || c.tagName || '').toLowerCase() === 'name');
+            if (nameEl && nameEl.textContent.trim()) {
+              names.unshift(nameEl.textContent.trim());
+              break;
+            }
+          }
+          cur = cur.parentElement;
+        }
+      }
       return names.length > 0 ? names.join(' / ') : 'عام';
+    }
+
+    function sanitizeLooseXml(xmlText) {
+      // إصلاح علامات & غير المهربة داخل أسماء القطاعات أو النقاط والتي توقف DOMParser في XML
+      return String(xmlText || '')
+        .replace(/^\uFEFF/, '')
+        .replace(/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)/g, '&amp;');
     }
 
     function parseXmlGeoText(xmlText) {
       const pts = [];
-      const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+      const sanitized = sanitizeLooseXml(xmlText);
+      let doc = new DOMParser().parseFromString(sanitized, 'text/xml');
+      if (doc.getElementsByTagName('parsererror').length > 0) {
+        // خطة بديلة عبر محلل HTML المرن إذا احتوى ملف KML على وسوم غير قياسية
+        doc = new DOMParser().parseFromString(sanitized, 'text/html');
+      }
 
-      // 1) KML Placemarks
+      // 1) KML Placemarks (مع دعم كامل لـ MultiGeometry وجميع النقاط داخل كل قطاع)
       const allElems = Array.from(doc.getElementsByTagName('*'));
       const placemarks = allElems.filter(el => (el.localName || el.tagName || '').toLowerCase() === 'placemark');
       placemarks.forEach((pm, idx) => {
         const children = Array.from(pm.getElementsByTagName('*'));
-        const nameEl = Array.from(pm.children).find(c => (c.localName || '').toLowerCase() === 'name');
-        const descEl = Array.from(pm.children).find(c => (c.localName || '').toLowerCase() === 'description');
-        const name = (nameEl?.textContent || '').trim() || `نقطة ${idx + 1}`;
+        const directChildren = Array.from(pm.children);
+        const nameEl = directChildren.find(c => (c.localName || c.tagName || '').toLowerCase() === 'name');
+        const descEl = directChildren.find(c => (c.localName || c.tagName || '').toLowerCase() === 'description');
+        const baseName = (nameEl?.textContent || '').trim() || `نقطة ${idx + 1}`;
         const desc = stripHtml(descEl?.textContent || '');
         const sector = getFolderChainName(pm);
 
+        // استخراج جميع عناصر <Point> داخل الـ Placemark (بما فيها MultiGeometry ومجموعات النقاط)
+        const pointEls = children.filter(c => (c.localName || c.tagName || '').toLowerCase() === 'point');
+        if (pointEls.length > 0) {
+          pointEls.forEach((ptEl, pIdx) => {
+            const cEl = Array.from(ptEl.getElementsByTagName('*')).find(c => (c.localName || c.tagName || '').toLowerCase() === 'coordinates');
+            const coord = parseFirstCoord(cEl?.textContent);
+            if (coord) {
+              const finalName = pointEls.length > 1 ? `${baseName} (${pIdx + 1})` : baseName;
+              pts.push({ id: makeId(`${idx}_${pIdx}`), name: finalName, lat: coord.lat, lng: coord.lng, desc, sector });
+            }
+          });
+          return;
+        }
+
+        // إذا لم يوجد Point، نتحقق من Polygon أو LineString أو coordinates أو gx:coord أو LookAt
         let coord = null;
-        const pointEl = children.find(c => (c.localName || '').toLowerCase() === 'point');
-        if (pointEl) {
-          const cEl = Array.from(pointEl.getElementsByTagName('*')).find(c => (c.localName || '').toLowerCase() === 'coordinates');
-          coord = parseFirstCoord(cEl?.textContent);
+        const polyEl = children.find(c => (c.localName || c.tagName || '').toLowerCase() === 'polygon');
+        if (polyEl) {
+          const cEl = Array.from(polyEl.getElementsByTagName('*')).find(c => (c.localName || c.tagName || '').toLowerCase() === 'coordinates');
+          coord = parseCentroidCoord(cEl?.textContent);
         }
         if (!coord) {
-          const polyEl = children.find(c => (c.localName || '').toLowerCase() === 'polygon');
-          if (polyEl) {
-            const cEl = Array.from(polyEl.getElementsByTagName('*')).find(c => (c.localName || '').toLowerCase() === 'coordinates');
-            coord = parseCentroidCoord(cEl?.textContent);
-          }
-        }
-        if (!coord) {
-          const cEl = children.find(c => (c.localName || '').toLowerCase() === 'coordinates');
+          const cEl = children.find(c => (c.localName || c.tagName || '').toLowerCase() === 'coordinates');
           if (cEl) coord = parseFirstCoord(cEl.textContent);
         }
         if (!coord) {
-          const gxCoord = children.find(c => (c.localName || '').toLowerCase() === 'coord');
+          const gxCoord = children.find(c => (c.localName || c.tagName || '').toLowerCase() === 'coord');
           if (gxCoord) {
             const p = gxCoord.textContent.trim().split(/\s+/).map(Number);
             if (p.length >= 2 && isValidLatLng(p[1], p[0])) coord = { lat: p[1], lng: p[0] };
           }
         }
         if (!coord) {
-          const lookAt = children.find(c => ['lookat', 'camera'].includes((c.localName || '').toLowerCase()));
+          const lookAt = children.find(c => ['lookat', 'camera'].includes((c.localName || c.tagName || '').toLowerCase()));
           if (lookAt) {
-            const latEl = Array.from(lookAt.children).find(c => (c.localName || '').toLowerCase() === 'latitude');
-            const lngEl = Array.from(lookAt.children).find(c => (c.localName || '').toLowerCase() === 'longitude');
+            const latEl = Array.from(lookAt.children).find(c => (c.localName || c.tagName || '').toLowerCase() === 'latitude');
+            const lngEl = Array.from(lookAt.children).find(c => (c.localName || c.tagName || '').toLowerCase() === 'longitude');
             const lat = parseFloat(latEl?.textContent), lng = parseFloat(lngEl?.textContent);
             if (isValidLatLng(lat, lng)) coord = { lat, lng };
           }
         }
         if (coord) {
-          pts.push({ id: makeId(idx), name, lat: coord.lat, lng: coord.lng, desc, sector });
+          pts.push({ id: makeId(idx), name: baseName, lat: coord.lat, lng: coord.lng, desc, sector });
         }
       });
 
@@ -2177,23 +2431,23 @@
           const lng = parseFloat(node.getAttribute('lon'));
           if (!isValidLatLng(lat, lng)) return;
           const ch = Array.from(node.children);
-          const name = (ch.find(c => (c.localName || '').toLowerCase() === 'name')?.textContent || '').trim() || `نقطة GPX ${idx + 1}`;
-          const desc = stripHtml(ch.find(c => ['desc', 'cmt'].includes((c.localName || '').toLowerCase()))?.textContent || '');
-          const sector = (ch.find(c => ['type', 'sym'].includes((c.localName || '').toLowerCase()))?.textContent || '').trim() || 'مسار GPX';
+          const name = (ch.find(c => (c.localName || c.tagName || '').toLowerCase() === 'name')?.textContent || '').trim() || `نقطة GPX ${idx + 1}`;
+          const desc = stripHtml(ch.find(c => ['desc', 'cmt'].includes((c.localName || c.tagName || '').toLowerCase()))?.textContent || '');
+          const sector = (ch.find(c => ['type', 'sym'].includes((c.localName || c.tagName || '').toLowerCase()))?.textContent || '').trim() || 'مسار GPX';
           pts.push({ id: makeId(idx), name, lat, lng, desc, sector });
         });
       }
 
       // 3) LOC (Geocaching)
       if (pts.length === 0) {
-        const waypoints = allElems.filter(el => (el.localName || '').toLowerCase() === 'waypoint');
+        const waypoints = allElems.filter(el => (el.localName || el.tagName || '').toLowerCase() === 'waypoint');
         waypoints.forEach((wp, idx) => {
           const ch = Array.from(wp.children);
-          const coordEl = ch.find(c => (c.localName || '').toLowerCase() === 'coord');
+          const coordEl = ch.find(c => (c.localName || c.tagName || '').toLowerCase() === 'coord');
           const lat = parseFloat(coordEl?.getAttribute('lat'));
           const lng = parseFloat(coordEl?.getAttribute('lon'));
           if (isValidLatLng(lat, lng)) {
-            const name = (ch.find(c => (c.localName || '').toLowerCase() === 'name')?.textContent || '').trim() || `نقطة ${idx + 1}`;
+            const name = (ch.find(c => (c.localName || c.tagName || '').toLowerCase() === 'name')?.textContent || '').trim() || `نقطة ${idx + 1}`;
             pts.push({ id: makeId(idx), name, lat, lng, desc: '', sector: 'ملف LOC' });
           }
         });
@@ -2328,41 +2582,221 @@
     function isAlpineQuestBinary(u8) {
       if (u8.length < 16) return false;
       const head = String.fromCharCode(...u8.slice(0, 12));
-      return head.includes('LDK') || head.includes('AQ') || (u8[0] === 0x00 && u8[1] === 0x00 && u8[2] === 0x00);
+      if (head.includes('LDK') || head.includes('AQ')) return true;
+      // ترويسة ملفات AlpineQuest الثنائية تبدأ عادةً برقم الإصدار (1..5) أو حجم الترويسة بترميز Big-Endian
+      const v0 = (u8[0] << 24) | (u8[1] << 16) | (u8[2] << 8) | u8[3];
+      return v0 >= 1 && v0 <= 8 && u8[0] === 0 && u8[1] === 0;
     }
 
     function parseAlpineQuestBinary(u8, fileName) {
       const pts = [];
       const view = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
       const td = new TextDecoder('utf-8', { fatal: false });
-      const sectorName = fileName.replace(/\.(ldk|wpt|set|rte|are|trk|kmz)$/gi, '') || 'ألبن كويست';
+      const defaultSector = fileName.replace(/\.(ldk|wpt|set|rte|are|trk|kmz)$/gi, '') || 'ألبن كويست';
+      const KNOWN_META_KEYS = new Set([
+        'name', 'cmt', 'desc', 'sym', 'color', 'icon', 'style', 'time', 'src', 'type',
+        'creator', 'uid', 'url', 'ext', 'dir', 'group', 'label', 'author', 'link',
+        'width', 'fill', 'stroke', 'scale', 'alpha', 'hidden', 'locked', 'dyn', 'id'
+      ]);
 
-      // مسح ذكي لقيم الإحداثيات المخزنة كـ Int32 (بمقياس 1e7) وهي البنية الأساسية لملفات AlpineQuest LDK/WPT/SET
-      for (let i = 0; i <= u8.length - 8; i += 4) {
-        const v1 = view.getInt32(i, false) / 1e7;
-        const v2 = view.getInt32(i + 4, false) / 1e7;
-        // نطاق جغرافي منطقي (سوريا والشرق الأوسط والعالم)
-        let lat = null, lng = null;
-        if (v1 >= 25 && v1 <= 45 && v2 >= 25 && v2 <= 50 && Math.abs(v1 - v2) > 0.05) {
-          // في ألبن كويست تُخزن عادةً (lng, lat)
-          lng = v1; lat = v2;
-        } else if (v2 >= 25 && v2 <= 45 && v1 >= 25 && v1 <= 50 && Math.abs(v1 - v2) > 0.05) {
-          lat = v1; lng = v2;
-        }
-        if (lat !== null && lng !== null && isValidLatLng(lat, lng)) {
-          // البحث عن أقرب نص UTF-8 مقروء قبل الإحداثيات كاسم للنقطة
-          const sliceStart = Math.max(0, i - 140);
-          const rawChunk = td.decode(u8.slice(sliceStart, i));
-          const matches = rawChunk.match(/[\u0600-\u06FFa-zA-Z0-9 _\-]{3,45}/g);
-          let name = `نقطة ${pts.length + 1}`;
-          if (matches && matches.length > 0) {
-            const best = matches.reverse().find(s => !/^(name|sym|icon|color|http|www|ldk|kmz|alpine)/i.test(s.trim()) && s.trim().length >= 3);
-            if (best) name = best.trim();
+      // قراءة كتلة Metadata الرسمية لبرنامج ألبن كويست (Int32 nEntries + أزواج مفتاح/قيمة بترميز Big-Endian)
+      function readAlpineMetadataAt(offset) {
+        if (offset < 0 || offset + 12 > u8.length) return null;
+        if (u8[offset] !== 0 || u8[offset + 1] !== 0 || u8[offset + 2] !== 0) return null;
+        const nEntries = u8[offset + 3];
+        if (nEntries < 1 || nEntries > 30) return null;
+
+        let pos = offset + 4;
+        const fields = {};
+        let knownHits = 0;
+
+        for (let k = 0; k < nEntries; k++) {
+          if (pos + 8 > u8.length) return null;
+          const keyLen = view.getInt32(pos, false);
+          if (keyLen < 1 || keyLen > 32 || pos + 4 + keyLen + 4 > u8.length) return null;
+
+          let key = '';
+          for (let c = 0; c < keyLen; c++) {
+            const b = u8[pos + 4 + c];
+            if (b < 0x20 || b > 0x7E) return null;
+            key += String.fromCharCode(b);
           }
-          pts.push({ id: makeId(pts.length), name, lat, lng, desc: '', sector: sectorName });
-          i += 12;
+          pos += 4 + keyLen;
+
+          const valType = view.getInt32(pos, false);
+          pos += 4;
+
+          if (valType >= 0 && valType <= 4096) {
+            if (pos + valType > u8.length) return null;
+            const valStr = td.decode(u8.slice(pos, pos + valType)).replace(/\0/g, '').trim();
+            fields[key.toLowerCase()] = valStr;
+            pos += valType;
+          } else if (valType === -1 || valType === -2) {
+            // int64 أو float64 (8 بايت)
+            if (pos + 8 > u8.length) return null;
+            pos += 8;
+          } else if (valType === -3) {
+            // بيانات ثنائية مدمجة (int32 size + bytes)
+            if (pos + 4 > u8.length) return null;
+            const blobLen = view.getInt32(pos, false);
+            if (blobLen < 0 || blobLen > 2000000 || pos + 4 + blobLen > u8.length) return null;
+            pos += 4 + blobLen;
+          } else if (valType === -4) {
+            // int32 / boolean (4 بايت)
+            if (pos + 4 > u8.length) return null;
+            pos += 4;
+          } else {
+            return null;
+          }
+
+          if (KNOWN_META_KEYS.has(key.toLowerCase())) knownHits++;
+        }
+
+        if (knownHits === 0) return null;
+        return { start: offset, end: pos, fields };
+      }
+
+      // قراءة كتلة Location الرسمية لبرنامج ألبن كويست (Int32 locSize + Int32 lon*1e7 + Int32 lat*1e7)
+      function readAlpineLocationAt(offset) {
+        if (offset < 0 || offset + 12 > u8.length) return null;
+        if (u8[offset] !== 0 || u8[offset + 1] !== 0 || u8[offset + 2] !== 0) return null;
+        const locSize = u8[offset + 3];
+        if (locSize < 8 || locSize > 44 || (locSize % 4 !== 0)) return null;
+        if (offset + 4 + locSize > u8.length) return null;
+
+        const rawLon = view.getInt32(offset + 4, false);
+        const rawLat = view.getInt32(offset + 8, false);
+        const lng = rawLon / 1e7;
+        const lat = rawLat / 1e7;
+
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        if (Math.abs(lat) < 0.05 || Math.abs(lat) > 85 || Math.abs(lng) < 0.05 || Math.abs(lng) > 180) return null;
+
+        // التحقق من صحة الارتفاع إن وُجد (إما INT_MIN للقيمة الفارغة أو ارتفاع منطقي بالمليمتر)
+        if (locSize >= 12) {
+          const rawAlt = view.getInt32(offset + 12, false);
+          const isMissingAlt = rawAlt === -2147483648;
+          const isValidAlt = rawAlt >= -500000 && rawAlt <= 10000000;
+          if (!isMissingAlt && !isValidAlt) return null;
+        }
+
+        return { start: offset, end: offset + 4 + locSize, lat, lng, locSize };
+      }
+
+      function cleanSectorCandidate(str) {
+        const s = String(str || '').trim();
+        if (!s || s.length < 2 || s.length > 80) return '';
+        if (/^(https?:\/\/|www\.|#[0-9a-f]{6}|ic_|sym_|icon_|default)/i.test(s)) return '';
+        if (/^\.(ldk|kmz|kml|wpt|set|trk|rte|are)$/i.test(s)) return '';
+        return s.replace(/\.(ldk|kmz|kml)$/i, '').trim();
+      }
+
+      const usedByteFlags = new Uint8Array(u8.length);
+      let currentSector = defaultSector;
+      const sectorTimeline = [{ offset: 0, name: defaultSector }];
+
+      // المرحلة 1: مسح بايتاً ببايت لاستخراج جميع كتل Metadata + Location الرسمية (القطاعات والمجموعات والنقاط)
+      for (let i = 0; i <= u8.length - 12; i++) {
+        const meta = readAlpineMetadataAt(i);
+        if (!meta) continue;
+
+        let matchedLoc = null;
+        // في إصدارات ألبن كويست تتبع Location كتلة Metadata مباشرة (أو بعد 1..12 بايت للأعلام)
+        for (const delta of [0, 4, 1, 2, 8, 12]) {
+          const cand = readAlpineLocationAt(meta.end + delta);
+          if (cand) {
+            matchedLoc = cand;
+            break;
+          }
+        }
+
+        if (matchedLoc) {
+          const ptName = (meta.fields.name || meta.fields.label || `نقطة ${pts.length + 1}`).trim();
+          const ptDesc = (meta.fields.desc || meta.fields.cmt || '').trim();
+          pts.push({
+            id: makeId(pts.length),
+            name: ptName,
+            lat: matchedLoc.lat,
+            lng: matchedLoc.lng,
+            desc: ptDesc,
+            sector: currentSector
+          });
+          for (let b = meta.start; b < matchedLoc.end; b++) usedByteFlags[b] = 1;
+          i = matchedLoc.end - 1;
+        } else {
+          // كتلة Metadata بدون Location مباشر تمثل عادةً مجلد / قطاع / مجموعة نقاط (Set)
+          const secName = cleanSectorCandidate(meta.fields.name || meta.fields.label);
+          if (secName) {
+            currentSector = secName;
+            sectorTimeline.push({ offset: meta.start, name: secName });
+          }
+          for (let b = meta.start; b < meta.end; b++) usedByteFlags[b] = 1;
+          i = meta.end - 1;
         }
       }
+
+      // دالة لإيجاد القطاع الأقرب قبل أي موقع بايت
+      function getSectorForOffset(off) {
+        let best = defaultSector;
+        for (let t = 0; t < sectorTimeline.length; t++) {
+          if (sectorTimeline[t].offset <= off) best = sectorTimeline[t].name;
+          else break;
+        }
+        return best;
+      }
+
+      // حساب النطاق الجغرافي لنقاط المرحلة 1 لتصفية أي ضجيج ثنائي في المرحلة 2
+      let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
+      const hasPass1 = pts.length > 0;
+      if (hasPass1) {
+        pts.forEach(p => {
+          if (p.lat < minLat) minLat = p.lat;
+          if (p.lat > maxLat) maxLat = p.lat;
+          if (p.lng < minLng) minLng = p.lng;
+          if (p.lng > maxLng) maxLng = p.lng;
+        });
+      }
+
+      // المرحلة 2: التقاط النقاط التي لا تحتوي على Metadata (مثل نقاط SET بدون اسم أو مسارات RTE/TRK)
+      for (let i = 0; i <= u8.length - 12; i++) {
+        if (usedByteFlags[i]) continue;
+        const loc = readAlpineLocationAt(i);
+        if (!loc) continue;
+
+        // تحقق إضافي: يسبقها nMeta=0 (أربع أصفار) أو تقع ضمن النطاق الجغرافي للبيانات المستخرجة
+        const hasZeroMetaBefore = (i >= 4 && u8[i - 4] === 0 && u8[i - 3] === 0 && u8[i - 2] === 0 && u8[i - 1] === 0);
+        const withinRegion = hasPass1
+          ? (loc.lat >= minLat - 4 && loc.lat <= maxLat + 4 && loc.lng >= minLng - 4 && loc.lng <= maxLng + 4)
+          : (loc.lat >= 15 && loc.lat <= 55 && loc.lng >= 20 && loc.lng <= 65);
+
+        if (!hasZeroMetaBefore && !withinRegion) continue;
+        if (hasPass1 && !withinRegion) continue;
+
+        // البحث عن أقرب نص UTF-8 قبل الإحداثية كاسم إن وجد
+        let fallbackName = `نقطة ${pts.length + 1}`;
+        const sliceStart = Math.max(0, i - 100);
+        const rawChunk = td.decode(u8.slice(sliceStart, i));
+        const matches = rawChunk.match(/[\u0600-\u06FFa-zA-Z0-9 _\-]{2,45}/g);
+        if (matches && matches.length > 0) {
+          const candidate = matches.reverse().find(s => {
+            const tr = s.trim();
+            return tr.length >= 2 && !/^(name|cmt|desc|sym|icon|color|http|www|ldk|kmz|alpine|style|type|uid|src|time|true|false)$/i.test(tr);
+          });
+          if (candidate) fallbackName = candidate.trim();
+        }
+
+        pts.push({
+          id: makeId(pts.length),
+          name: fallbackName,
+          lat: loc.lat,
+          lng: loc.lng,
+          desc: '',
+          sector: getSectorForOffset(i)
+        });
+        for (let b = loc.start; b < loc.end; b++) usedByteFlags[b] = 1;
+        i = loc.end - 1;
+      }
+
       return pts;
     }
 
@@ -3005,13 +3439,21 @@
       let html = `<button type="button" onclick="setActiveSector('ALL')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${activeSector === 'ALL' ? 'bg-moi-primary text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">الكل (${appState.points.length})</button>`;
       counts.forEach((cnt, sec) => {
         const isActive = activeSector === sec;
-        html += `<button type="button" onclick="setActiveSector('${escapeJsStr(sec)}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${isActive ? 'bg-moi-gold text-moi-dark shadow' : 'bg-moi-goldSoft/70 text-moi-primary hover:bg-moi-gold/30'}">${escapeHtml(sec)} (${cnt})</button>`;
+        html += `<button type="button" onclick="setActiveSector('${escapeAttrJs(sec)}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${isActive ? 'bg-moi-gold text-moi-dark shadow' : 'bg-moi-goldSoft/70 text-moi-primary hover:bg-moi-gold/30'}">${escapeHtml(sec)} (${cnt})</button>`;
       });
       bar.innerHTML = html;
     }
 
     function setActiveSector(sec) {
       activeSector = sec;
+      // عند اختيار قطاع محدد نفتح القوائم تلقائياً حتى تظهر جميع النقاط بداخل القطاع فوراً
+      if (sec !== 'ALL') {
+        appState.points.forEach(p => {
+          if ((p.sector || 'عام') === sec) {
+            expandedGroups.add(p.sourceFile || appState.fileName || 'ملف الإحداثيات');
+          }
+        });
+      }
       updateUI();
     }
 
@@ -3063,11 +3505,12 @@
       let groupIdx = 0;
       groupsMap.forEach((groupPoints, groupName) => {
         const idx = groupIdx++;
-        const isExpanded = searchActive || expandedGroups.has(groupName);
-        const mode = groupMasterModes[groupName] || 'gmaps';
+        const isExpanded = searchActive || activeSector !== 'ALL' || expandedGroups.has(groupName);
+        const mode = groupMasterModes[groupName] || 'viewer';
         const selectedInGroup = groupPoints.filter(p => selectedIds.has(p.id));
         const targetPts = selectedInGroup.length > 0 ? selectedInGroup : groupPoints;
-        const safeGroupJs = escapeJsStr(groupName);
+        const safeGroupJs = escapeAttrJs(groupName);
+        const displayGroupTitle = activeSector !== 'ALL' ? `${groupName} — ${activeSector}` : groupName;
 
         const groupCard = document.createElement('div');
         groupCard.className = 'app-card overflow-hidden border-r-4 border-r-moi-gold';
@@ -3076,16 +3519,16 @@
           <!-- القسم العلوي: بطاقة QR الأساسية الخاصة بالملف -->
           <div class="p-4 sm:p-5 flex flex-col md:flex-row items-center gap-5">
             <div class="flex flex-col items-center shrink-0">
-              <div class="bg-white p-2.5 rounded-2xl border-2 border-moi-gold/50 shadow-sm">
-                <canvas id="master_qr_${idx}" width="180" height="180" class="w-40 h-40 sm:w-44 sm:h-44 block"></canvas>
-              </div>
+              <button type="button" onclick="openMasterPreviewModal('${safeGroupJs}')" title="اضغط لتكبير رمز QR للمسح" class="bg-white p-2.5 rounded-2xl border-2 border-moi-gold/50 hover:border-moi-primary transition shadow-sm cursor-pointer">
+                <canvas id="master_qr_${idx}" width="480" height="480" class="w-40 h-40 sm:w-44 sm:h-44 block qr-crisp"></canvas>
+              </button>
               <span id="master_status_${idx}" class="mt-2 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-moi-primary border border-emerald-200">جاهز للمسح</span>
             </div>
 
             <div class="flex-1 w-full text-center md:text-right min-w-0">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
                 <div class="flex items-center justify-center sm:justify-start gap-2 min-w-0">
-                  <h2 class="text-base sm:text-lg font-bold text-moi-primary truncate" title="${escapeHtml(groupName)}">${escapeHtml(groupName)}</h2>
+                  <h2 class="text-base sm:text-lg font-bold text-moi-primary truncate" title="${escapeHtml(displayGroupTitle)}">${escapeHtml(displayGroupTitle)}</h2>
                   <button type="button" onclick="deleteFileGroup('${safeGroupJs}')" title="حذف هذا الملف فقط" class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-moi-danger flex items-center justify-center shrink-0 cursor-pointer">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3M4 7h16"/></svg>
                   </button>
@@ -3096,13 +3539,22 @@
               </div>
 
               <p class="text-xs text-slate-600 mb-3">
-                رمز QR أساسي لعرض نقاط هذا الملف دفعة واحدة في <strong>ألبن كويست برو</strong> أو خرائط جوجل.
+                رمز QR شامل يفتح عارض جميع النقاط، ومنه يمكن إرسال ملف KML إلى ألبن كويست.
               </p>
+
+              ${(mode === 'viewer' && !isHttpHosted()) ? `
+                <div class="mb-3 p-2.5 rounded-xl bg-slate-50 border border-moi-gold/45 text-right space-y-1.5">
+                  <div class="text-[11px] font-bold text-moi-primary">لا يمكن لرمز QR محلي أن يفتح على هاتف آخر. انشر الموقع على رابط HTTPS ثم أدخل رابطه هنا ليحمل الرمز رابط عارض النقاط:</div>
+                  <div class="flex gap-1.5">
+                    <input type="url" id="pubUrlInp_${idx}" dir="ltr" placeholder="https://srty2700-png.github.io/..." class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-mono outline-none focus:border-moi-primary" />
+                    <button type="button" onclick="savePublicAppUrlInline('pubUrlInp_${idx}')" class="px-3 py-1.5 rounded-lg bg-moi-primary hover:bg-moi-emerald text-white text-[11px] font-bold shrink-0 cursor-pointer">حفظ الرابط</button>
+                  </div>
+                </div>
+              ` : ''}
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <select onchange="setGroupMasterMode('${safeGroupJs}', this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 focus:border-moi-primary outline-none">
-                  <option value="gmaps" ${mode === 'gmaps' ? 'selected' : ''}>فتح جميع النقاط على الخريطة (يفتح فوراً بكاميرا الجوال)</option>
-                  <option value="viewer" ${mode === 'viewer' ? 'selected' : ''}>شاشة عرض نقاط الملف + تنزيل KML (يتطلب استضافة الموقع)</option>
+                  <option value="viewer" ${mode === 'viewer' ? 'selected' : ''}>بوابة ألبن كويست برو (عرض النقاط + فتح وتنزيل KML)</option>
                   <option value="text" ${mode === 'text' ? 'selected' : ''}>قائمة نصية بالإحداثيات (يعمل بدون إنترنت)</option>
                   <option value="kml" ${mode === 'kml' ? 'selected' : ''}>كود KML مختصر مباشر داخل الرمز</option>
                 </select>
@@ -3138,16 +3590,35 @@
 
         container.appendChild(groupCard);
 
-        // رسم QR الأساسي لهذا الملف
+        // رسم QR الأساسي لهذا الملف بدقة عالية وحادة
         const masterCanvas = groupCard.querySelector(`#master_qr_${idx}`);
         const masterStatus = groupCard.querySelector(`#master_status_${idx}`);
-        const payload = buildMasterQrPayloadForGroup(groupName, targetPts, mode);
-        const isValid = drawQrOnCanvas(masterCanvas, payload, 220);
-        groupMasterValidity[groupName] = isValid;
-        masterStatus.textContent = isValid ? 'جاهز للمسح' : 'قلّل عدد النقاط المحددة';
-        masterStatus.className = isValid
-          ? 'mt-2 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-moi-primary border border-emerald-200'
-          : 'mt-2 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-50 text-moi-danger border border-red-200';
+        const masterInfo = buildMasterQrPayloadForGroup(displayGroupTitle, targetPts, mode, true);
+        const needsHosting = mode === 'viewer' && !isHttpHosted();
+        const qrDrawn = needsHosting ? false : drawQrOnCanvas(masterCanvas, masterInfo.payload, 480);
+        if (needsHosting) {
+          const ctx = masterCanvas.getContext('2d');
+          ctx.clearRect(0, 0, masterCanvas.width, masterCanvas.height);
+          ctx.fillStyle = '#F8FAFC'; ctx.fillRect(0, 0, masterCanvas.width, masterCanvas.height);
+          ctx.fillStyle = '#0D4A38'; ctx.textAlign = 'center'; ctx.direction = 'rtl';
+          ctx.font = 'bold 20px sans-serif'; ctx.fillText('انشر الموقع أولاً', masterCanvas.width / 2, 225);
+          ctx.font = '16px sans-serif'; ctx.fillText('ثم أدخل رابط HTTPS', masterCanvas.width / 2, 260);
+        }
+        // لا نسمح بتصدير QR ناقص أو رابطاً محلياً لا يمكن للهاتف الآخر فتحه.
+        groupMasterValidity[groupName] = qrDrawn && !masterInfo.truncated;
+        if (needsHosting) {
+          masterStatus.textContent = 'يلزم نشر الموقع على HTTPS أولاً';
+          masterStatus.className = 'mt-2 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
+        } else if (!qrDrawn) {
+          masterStatus.textContent = 'تعذر توليد الرمز؛ تحقق من البيانات';
+          masterStatus.className = 'mt-2 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-50 text-moi-danger border border-red-200';
+        } else if (masterInfo.truncated) {
+          masterStatus.textContent = `مضمّن ${masterInfo.included} من ${targetPts.length} نقطة — قلّل العدد`;
+          masterStatus.className = 'mt-2 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
+        } else {
+          masterStatus.textContent = mode === 'viewer' ? `جاهز (${masterInfo.included} نقطة — عرض + تنزيل KML)` : 'جاهز للمسح';
+          masterStatus.className = 'mt-2 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-moi-primary border border-emerald-200';
+        }
 
         // رسم البطاقات الفرعية فقط عندما تكون القائمة مفتوحة (لأداء سريع ومنظم)
         if (isExpanded) {
@@ -3157,7 +3628,7 @@
             const coordsStr = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
             const mgrsStr = latLngToMGRS(p.lat, p.lng);
             const utmStr = latLngToUTM(p.lat, p.lng).formatted;
-            const geoHref = `geo:${p.lat.toFixed(6)},${p.lng.toFixed(6)}?q=${p.lat.toFixed(6)},${p.lng.toFixed(6)}(${encodeURIComponent(p.name)})`;
+            const alpineHref = getAlpineQuestDirectHref(p.lat, p.lng, p.name);
             const gmapsHref = `https://www.google.com/maps?q=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
 
             const card = document.createElement('article');
@@ -3183,7 +3654,7 @@
 
               <div class="flex justify-center">
                 <button type="button" onclick="openPreviewModal('${p.id}')" class="p-2 bg-white rounded-2xl border border-slate-200 hover:border-moi-gold transition cursor-pointer shadow-sm" title="اضغط للتكبير">
-                  <canvas id="qr_${p.id}" width="176" height="176" class="w-40 h-40 block"></canvas>
+                  <canvas id="qr_${p.id}" width="320" height="320" class="w-40 h-40 block qr-crisp"></canvas>
                 </button>
               </div>
 
@@ -3194,7 +3665,7 @@
                     <button type="button" onclick="copyText('${coordsStr}', 'تم نسخ الإحداثيات')" title="نسخ الإحداثيات" class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:border-moi-primary text-slate-600 flex items-center justify-center cursor-pointer">
                       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                     </button>
-                    <a href="${geoHref}" title="فتح في ألبن كويست برو" class="px-2 h-7 rounded-lg bg-moi-primary/10 text-moi-primary text-[10px] font-bold inline-flex items-center">ألبن</a>
+                    <a href="${alpineHref}" title="فتح مباشر في ألبن كويست برو" class="px-2 h-7 rounded-lg bg-moi-primary/10 text-moi-primary text-[10px] font-bold inline-flex items-center">ألبن</a>
                     <a href="${gmapsHref}" target="_blank" rel="noopener noreferrer" title="فتح في خرائط جوجل" class="px-2 h-7 rounded-lg bg-moi-goldSoft text-moi-primary text-[10px] font-bold inline-flex items-center">خرائط</a>
                   </div>
                 </div>
@@ -3229,7 +3700,7 @@
             subGrid.appendChild(card);
 
             const canvas = card.querySelector(`#qr_${p.id}`);
-            drawQrOnCanvas(canvas, buildPointQrText(p), 176);
+            drawQrOnCanvas(canvas, buildPointQrText(p), 320);
           });
         }
       });
@@ -3295,25 +3766,78 @@
 
     // ==================== توليد رموز QR (مع دعم UTF-8 للعربية) ====================
     function buildPointQrText(p) {
-      const fmt = document.getElementById('qrFormatSelect')?.value || 'alpine_https';
+      const fmt = document.getElementById('qrFormatSelect')?.value || 'alpine_bridge';
       const lat = p.lat.toFixed(6), lng = p.lng.toFixed(6);
-      const safeName = encodeURIComponent((p.name || 'نقطة').slice(0, 40));
+      const safeName = encodeURIComponent((p.name || 'نقطة').slice(0, 36));
+      const publicBase = getEffectiveAppBaseUrl();
+      if (fmt === 'alpine_bridge') {
+        return publicBase
+          ? `${publicBase}#aq=${lat},${lng},${safeName}`
+          : `https://geo.ldks.net/${lat},${lng};z=16`;
+      }
+      if (fmt === 'alpine_ldks') {
+        return `https://geo.ldks.net/${lat},${lng};z=16`;
+      }
       if (fmt === 'alpine_https') return `https://maps.google.com/?q=loc:${lat},${lng},16z(${safeName})`;
-      if (fmt === 'alpine_geo') return `geo:${lat},${lng}`;
-      if (fmt === 'alpine_intent') return `intent:${lat},${lng}?q=${lat},${lng}(${safeName})#Intent;scheme=geo;package=psyberia.alpinequest.full;end`;
+      if (fmt === 'alpine_geo') return `geo:${lat},${lng}?q=${lat},${lng}(${safeName})`;
+      if (fmt === 'alpine_intent') return `intent://maps.google.com/?q=loc:${lat},${lng},16z(${safeName})#Intent;scheme=https;action=android.intent.action.VIEW;package=${getPreferredAlpinePackage()};end`;
       if (fmt === 'gmaps') return `https://maps.google.com/?q=${lat},${lng}`;
       if (fmt === 'coords') return `${lat}, ${lng}`;
       if (fmt === 'mgrs') return `MGRS: ${latLngToMGRS(p.lat, p.lng)} | ${lat}, ${lng}`;
-      return `https://maps.google.com/?q=loc:${lat},${lng},16z(${safeName})`;
+      return publicBase ? `${publicBase}#aq=${lat},${lng},${safeName}` : `https://geo.ldks.net/${lat},${lng};z=16`;
     }
 
-    // ==================== ماسح QR المدمج للفتح المباشر في ألبن كويست برو ====================
-    let qrScanStream = null;
-    let qrScanRafId = null;
-    let lastScannedPoint = null;
+    function buildMasterQrPayloadForGroup(groupName, pts, mode, withMeta = false) {
+      const wrap = (payload, included = pts ? pts.length : 0, truncated = false) =>
+        withMeta ? { payload, included, truncated } : payload;
 
+      if (!pts || pts.length === 0) return wrap('', 0, false);
+      if (mode === 'gmaps') {
+        if (pts.length === 1) {
+          return wrap(`https://maps.google.com/?q=loc:${pts[0].lat.toFixed(6)},${pts[0].lng.toFixed(6)},16z(${encodeURIComponent(pts[0].name.slice(0, 40))})`, 1, false);
+        }
+        const limited = pts.slice(0, 20);
+        const path = limited.map(p => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('/');
+        return wrap(`https://www.google.com/maps/dir/${path}`, limited.length, pts.length > 20);
+      }
+      if (mode === 'viewer') {
+        const base = getEffectiveAppBaseUrl();
+        // لا نوجّه QR الشامل إلى خرائط جوجل. يلزم رابط HTTPS منشور لفتح عارض النقاط على الهاتف.
+        if (!base) return wrap('', 0, true);
+
+        const safeTitle = String(groupName || 'نقاط العمليات').replace(/[\r\n\t]/g, ' ').slice(0, 40);
+        const lines = [safeTitle];
+        let included = 0;
+        let payload = `${base}#v2=`;
+
+        for (const p of pts) {
+          const cleanName = String(p.name || `نقطة ${included + 1}`).replace(/[\r\n\t]/g, ' ').slice(0, 30);
+          const candidateLine = `${cleanName}\t${p.lat.toFixed(5)}\t${p.lng.toFixed(5)}`;
+          const candidateBytes = new TextEncoder().encode([...lines, candidateLine].join('\n'));
+          const candidatePayload = `${base}#v2=${bytesToBase64Url(candidateBytes)}`;
+          if (candidatePayload.length > 2200 && included > 0) break;
+          lines.push(candidateLine);
+          payload = candidatePayload;
+          included++;
+        }
+        return wrap(payload, included, included < pts.length);
+      }
+      if (mode === 'text') {
+        const limited = pts.slice(0, 30);
+        return wrap(limited.map((p, i) => `${i + 1}. ${p.name}: ${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('\n'), limited.length, pts.length > 30);
+      }
+      if (mode === 'kml') {
+        const limited = pts.slice(0, 15);
+        const pms = limited.map(p =>
+          `<Placemark><name>${escapeXml(p.name.slice(0, 24))}</name><Point><coordinates>${p.lng.toFixed(5)},${p.lat.toFixed(5)}</coordinates></Point></Placemark>`
+        ).join('');
+        return wrap(`<kml><Document>${pms}</Document></kml>`, limited.length, pts.length > 15);
+      }
+      return wrap('', 0, false);
+    }
+
+    // ==================== ماسح QR المدمج لألبن كويست برو ====================
     function openQrScannerModal() {
-      lastScannedPoint = null;
       document.getElementById('qrScanResultBox').classList.add('hidden');
       document.getElementById('qrScannerModal').classList.remove('hidden');
       startQrCamera();
@@ -3443,6 +3967,26 @@
       const text = String(rawText || '').trim();
       if (!text) return null;
 
+      // استخراج مباشر من رابط بوابة ألبن كويست (#aq=lat,lng,name)
+      const aqIdx = text.indexOf('#aq=');
+      if (aqIdx !== -1) {
+        const raw = text.slice(aqIdx + 4);
+        const c1 = raw.indexOf(',');
+        const c2 = raw.indexOf(',', c1 + 1);
+        if (c1 !== -1) {
+          const lat = parseFloat(raw.slice(0, c1));
+          const lng = parseFloat(c2 === -1 ? raw.slice(c1 + 1) : raw.slice(c1 + 1, c2));
+          let name = 'موقع ممسوح من QR';
+          if (c2 !== -1) {
+            try { name = decodeURIComponent(raw.slice(c2 + 1)).trim() || name; }
+            catch { name = raw.slice(c2 + 1).trim() || name; }
+          }
+          if (isValidLatLng(lat, lng)) {
+            return { name, lat, lng, raw: text };
+          }
+        }
+      }
+
       let name = 'موقع ممسوح من QR';
       // استخراج اسم النقطة بين قوسين إن وجد (مثل صيغ ألبن كويست و geo)
       const nameMatch = text.match(/\(([^()]{1,120})\)/);
@@ -3467,7 +4011,26 @@
     }
 
     function handleScannedQrContent(rawText) {
-      const parsed = parseLocationFromQrText(rawText);
+      const text = String(rawText || '').trim();
+
+      // روابط المسارات متعددة النقاط الناتجة عند التشغيل المحلي تُفتح كروابط خرائط، لا كنقطة منفردة.
+      if (/^https?:\/\/(www\.)?google\.com\/maps\/dir\//i.test(text)) {
+        closeQrScannerModal();
+        window.open(text, '_blank', 'noopener');
+        return;
+      }
+
+      // إذا كان الرمز الممسوح هو رمز QR شامل لقائمة نقاط (#v2= أو #v=) نفتح العارض مباشرة
+      const v2Idx = text.indexOf('#v2=');
+      const v1Idx = text.indexOf('#v=');
+      if (v2Idx !== -1 || v1Idx !== -1) {
+        closeQrScannerModal();
+        window.location.hash = v2Idx !== -1 ? text.slice(v2Idx) : text.slice(v1Idx);
+        checkHashViewer();
+        return;
+      }
+
+      const parsed = parseLocationFromQrText(text);
       if (!parsed) {
         showToast('تم مسح الرمز لكنه لا يحتوي على إحداثيات صالحة.', 'warning');
         return;
@@ -3476,15 +4039,18 @@
       lastScannedPoint = parsed;
       const lat = parsed.lat.toFixed(6);
       const lng = parsed.lng.toFixed(6);
-      const safeName = encodeURIComponent(parsed.name.slice(0, 40));
 
-      const alpineIntentUrl = `intent:${lat},${lng}?q=${lat},${lng}(${safeName})#Intent;scheme=geo;package=psyberia.alpinequest.full;end`;
-      const geoUrl = `geo:${lat},${lng}?q=${lat},${lng}(${safeName})`;
+      const proIntentUrl = buildAlpineIntentHref(parsed.lat, parsed.lng, parsed.name, 'psyberia.alpinequest.full', false);
+      const freeIntentUrl = buildAlpineIntentHref(parsed.lat, parsed.lng, parsed.name, 'psyberia.alpinequest.free', false);
+      const preferredUrl = buildAlpineIntentHref(parsed.lat, parsed.lng, parsed.name, getPreferredAlpinePackage(), false);
+      const geoUrl = getGeoHref(parsed.lat, parsed.lng, parsed.name);
 
       document.getElementById('qrScanResultName').textContent = parsed.name;
       document.getElementById('qrScanResultCoords').textContent = `${lat}, ${lng}`;
       document.getElementById('qrScanResultMgrs').textContent = `MGRS: ${latLngToMGRS(parsed.lat, parsed.lng)}`;
-      document.getElementById('qrOpenAlpineIntentBtn').href = alpineIntentUrl;
+      document.getElementById('qrOpenAlpineIntentBtn').href = proIntentUrl;
+      const freeBtn = document.getElementById('qrOpenAlpineFreeBtn');
+      if (freeBtn) freeBtn.href = freeIntentUrl;
       document.getElementById('qrOpenGeoBtn').href = geoUrl;
       document.getElementById('qrScanResultBox').classList.remove('hidden');
 
@@ -3492,8 +4058,7 @@
 
       // فتح تلقائي في ألبن كويست إذا كان الخيار مفعلاً
       if (document.getElementById('autoOpenAlpineToggle')?.checked) {
-        const isAndroid = /android/i.test(navigator.userAgent || '');
-        window.location.href = isAndroid ? alpineIntentUrl : geoUrl;
+        window.location.href = isAndroidDevice() ? preferredUrl : geoUrl;
       }
     }
 
@@ -3528,11 +4093,6 @@
     function drawQrOnCanvas(canvas, text, size = 180) {
       if (!canvas || typeof qrcode === 'undefined') return false;
       const ctx = canvas.getContext('2d');
-      canvas.width = size;
-      canvas.height = size;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, size, size);
-
       const byteStr = utf8ToByteString(text);
       const levels = ['M', 'L'];
       for (const lvl of levels) {
@@ -3541,20 +4101,21 @@
           qr.addData(byteStr, 'Byte');
           qr.make();
           const count = qr.getModuleCount();
-          const quiet = 2;
+          const quiet = 3;
           const totalModules = count + quiet * 2;
-          const cell = size / totalModules;
+          const cell = Math.max(3, Math.floor(size / totalModules));
+          const actualSize = cell * totalModules;
+
+          canvas.width = actualSize;
+          canvas.height = actualSize;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, actualSize, actualSize);
 
           ctx.fillStyle = '#06281E';
           for (let r = 0; r < count; r++) {
             for (let c = 0; c < count; c++) {
               if (qr.isDark(r, c)) {
-                ctx.fillRect(
-                  Math.floor((c + quiet) * cell),
-                  Math.floor((r + quiet) * cell),
-                  Math.ceil(cell),
-                  Math.ceil(cell)
-                );
+                ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
               }
             }
           }
@@ -3565,13 +4126,15 @@
       }
 
       // في حال تجاوز النص السعة القصوى لرمز QR
+      canvas.width = size;
+      canvas.height = size;
       ctx.fillStyle = '#FEF2F2';
       ctx.fillRect(0, 0, size, size);
       ctx.fillStyle = '#B91C1C';
-      ctx.font = 'bold 13px Tajawal, sans-serif';
+      ctx.font = 'bold 16px Tajawal, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('البيانات تتجاوز سعة QR', size / 2, size / 2 - 6);
-      ctx.fillText('حدّد عدداً أقل من النقاط', size / 2, size / 2 + 14);
+      ctx.fillText('البيانات تتجاوز سعة QR', size / 2, size / 2 - 8);
+      ctx.fillText('حدّد عدداً أقل من النقاط', size / 2, size / 2 + 16);
       return false;
     }
 
@@ -3580,37 +4143,6 @@
       const groupPoints = getFilteredPoints().filter(p => (p.sourceFile || appState.fileName || 'ملف الإحداثيات') === groupName);
       const sel = groupPoints.filter(p => selectedIds.has(p.id));
       return sel.length > 0 ? sel : groupPoints;
-    }
-
-    function buildMasterQrPayloadForGroup(groupName, pts, mode) {
-      if (!pts || pts.length === 0) return '';
-      if (mode === 'gmaps') {
-        if (pts.length === 1) {
-          return `https://maps.google.com/?q=loc:${pts[0].lat.toFixed(6)},${pts[0].lng.toFixed(6)},16z(${encodeURIComponent(pts[0].name.slice(0, 40))})`;
-        }
-        const limited = pts.slice(0, 20);
-        const path = limited.map(p => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('/');
-        return `https://www.google.com/maps/dir/${path}`;
-      }
-      if (mode === 'viewer') {
-        const compact = {
-          f: groupName.slice(0, 40),
-          p: pts.slice(0, 25).map(p => [p.name.slice(0, 28), Number(p.lat.toFixed(5)), Number(p.lng.toFixed(5))])
-        };
-        const b64 = bytesToB64(new TextEncoder().encode(JSON.stringify(compact)));
-        const base = window.location.href.split('#')[0];
-        return `${base}#v=${encodeURIComponent(b64)}`;
-      }
-      if (mode === 'text') {
-        return pts.slice(0, 30).map((p, i) => `${i + 1}. ${p.name}: ${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('\n');
-      }
-      if (mode === 'kml') {
-        const pms = pts.slice(0, 15).map(p =>
-          `<Placemark><name>${escapeXml(p.name.slice(0, 24))}</name><Point><coordinates>${p.lng.toFixed(5)},${p.lat.toFixed(5)}</coordinates></Point></Placemark>`
-        ).join('');
-        return `<kml><Document>${pms}</Document></kml>`;
-      }
-      return '';
     }
 
     // ==================== بناء بطاقة التصدير الرسمية عالية الدقة ====================
@@ -3720,7 +4252,9 @@
       ctx.strokeStyle = '#B69A6B';
       ctx.lineWidth = 4;
       ctx.strokeRect(qrX - 14, qrY - 14, qrSize + 28, qrSize + 28);
-      ctx.drawImage(qrCanvas, qrX, qrY);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+      ctx.imageSmoothingEnabled = true;
 
       // اسم النقطة
       ctx.fillStyle = '#0D4A38';
@@ -3820,10 +4354,12 @@
       const pts = getGroupTargetPoints(groupName);
       if (pts.length === 0) return;
       if (groupMasterValidity[groupName] === false) {
-        showToast('عدد النقاط يتجاوز سعة رمز QR. حدّد عدداً أقل من النقاط.', 'warning');
+        showToast(!isHttpHosted() && (groupMasterModes[groupName] || 'viewer') === 'viewer'
+          ? 'انشر الموقع على رابط HTTPS ثم احفظ رابطه قبل تصدير QR الشامل.'
+          : 'عدد النقاط يتجاوز سعة رمز QR أو تعذر توليده. حدّد عدداً أقل.', 'warning');
         return;
       }
-      const mode = groupMasterModes[groupName] || 'gmaps';
+      const mode = groupMasterModes[groupName] || 'viewer';
       const payload = buildMasterQrPayloadForGroup(groupName, pts, mode);
       const dummyPt = { name: groupName, sector: `QR شامل (${pts.length} نقطة)`, lat: 0, lng: 0 };
       const canvas = await buildExportCanvas(dummyPt, payload, `يحتوي على ${pts.length} نقطة إحداثيات`);
@@ -3836,10 +4372,12 @@
       const pts = getGroupTargetPoints(groupName);
       if (pts.length === 0) return;
       if (groupMasterValidity[groupName] === false) {
-        showToast('عدد النقاط يتجاوز سعة رمز QR. حدّد عدداً أقل من النقاط.', 'warning');
+        showToast(!isHttpHosted() && (groupMasterModes[groupName] || 'viewer') === 'viewer'
+          ? 'انشر الموقع على رابط HTTPS ثم احفظ رابطه قبل تصدير QR الشامل.'
+          : 'عدد النقاط يتجاوز سعة رمز QR أو تعذر توليده. حدّد عدداً أقل.', 'warning');
         return;
       }
-      const mode = groupMasterModes[groupName] || 'gmaps';
+      const mode = groupMasterModes[groupName] || 'viewer';
       const payload = buildMasterQrPayloadForGroup(groupName, pts, mode);
       const dummyPt = { name: groupName, sector: `QR شامل (${pts.length} نقطة)`, lat: 0, lng: 0 };
       const canvas = await buildExportCanvas(dummyPt, payload, `يحتوي على ${pts.length} نقطة إحداثيات`);
@@ -3937,6 +4475,29 @@
       document.getElementById('previewModal').classList.remove('hidden');
     }
 
+    async function openMasterPreviewModal(groupName) {
+      const pts = getGroupTargetPoints(groupName);
+      if (pts.length === 0) return;
+      if (groupMasterValidity[groupName] === false) {
+        showToast(!isHttpHosted() && (groupMasterModes[groupName] || 'viewer') === 'viewer'
+          ? 'انشر الموقع على رابط HTTPS ثم احفظ رابطه قبل تصدير QR الشامل.'
+          : 'عدد النقاط يتجاوز سعة رمز QR أو تعذر توليده. حدّد عدداً أقل.', 'warning');
+        return;
+      }
+      const mode = groupMasterModes[groupName] || 'viewer';
+      const payload = buildMasterQrPayloadForGroup(groupName, pts, mode);
+      const dummyPt = { name: groupName, sector: `QR شامل (${pts.length} نقطة)`, lat: 0, lng: 0 };
+      document.getElementById('previewPointName').textContent = `${groupName} (${pts.length} نقطة)`;
+      document.getElementById('previewPointCoords').textContent = (mode === 'viewer' && !isHttpHosted())
+        ? 'أدخل رابط موقعك المنشور لتضمين جميع النقاط داخل الرمز'
+        : `يحتوي على ${pts.length} نقطة إحداثيات`;
+      const canvas = await buildExportCanvas(dummyPt, payload, `يحتوي على ${pts.length} نقطة إحداثيات`);
+      document.getElementById('previewQrImage').src = canvas.toDataURL('image/png');
+      document.getElementById('previewDownloadBtn').onclick = () => exportGroupMasterQR(groupName);
+      document.getElementById('previewShareBtn').onclick = () => shareGroupMasterQR(groupName);
+      document.getElementById('previewModal').classList.remove('hidden');
+    }
+
     function closePreviewModal() {
       document.getElementById('previewModal').classList.add('hidden');
     }
@@ -3956,15 +4517,14 @@
       expandedGroups.clear();
       activeSector = 'ALL';
       localStorage.removeItem(STORAGE_KEY);
-      if (activeSessionPin) await saveToStorage();
       closeClearModal();
       updateUI();
       showToast('تم مسح جميع البيانات المخزنة بنجاح.', 'success');
     }
 
-    // ==================== نافذة التشخيص ====================
-    function showDiagModal(msg, previewText) {
-      document.getElementById('diagModalMsg').textContent = msg;
+    // ==================== نافذة تشخيص الملفات ====================
+    function showDiagModal(message, previewText) {
+      document.getElementById('diagModalMsg').textContent = message || '';
       document.getElementById('diagModalPreview').textContent = previewText || '';
       document.getElementById('diagModal').classList.remove('hidden');
     }
@@ -3974,84 +4534,8 @@
     }
 
     function copyDiagPreview() {
-      const txt = document.getElementById('diagModalPreview').textContent;
+      const txt = document.getElementById('diagModalPreview')?.textContent || '';
       copyText(txt, 'تم نسخ معاينة الملف.');
-    }
-
-    // ==================== الطباعة الرسمية A4 / PDF ====================
-    function openPrintModal(selectedOnly = false) {
-      const scopeSel = document.getElementById('printScopeSelect');
-      if (selectedOnly && selectedIds.size > 0) scopeSel.value = 'selected';
-      else scopeSel.value = 'filtered';
-      document.getElementById('printDocTitle').value = appState.fileName || 'كشف إحداثيات قسم العمليات';
-      document.getElementById('printModal').classList.remove('hidden');
-    }
-
-    function closePrintModal() {
-      document.getElementById('printModal').classList.add('hidden');
-    }
-
-    function executeA4Print() {
-      const scope = document.getElementById('printScopeSelect').value;
-      const layout = document.getElementById('printLayoutSelect').value;
-      const docTitle = document.getElementById('printDocTitle').value.trim() || 'كشف إحداثيات قسم العمليات';
-      const showMil = document.getElementById('printIncludeMilitary').checked;
-
-      const pts = scope === 'selected'
-        ? appState.points.filter(p => selectedIds.has(p.id))
-        : getFilteredPoints();
-
-      if (pts.length === 0) {
-        showToast('لا توجد نقاط للطباعة في النطاق المختار.', 'warning');
-        return;
-      }
-
-      const logoHtml = currentLogoSrc
-        ? `<img src="${currentLogoSrc}" style="height:56px;width:auto;object-fit:contain" />`
-        : `<div style="width:62px;height:52px">${OFFICIAL_EAGLE_SVG}</div>`;
-
-      const cardsHtml = pts.map(p => {
-        const c = document.createElement('canvas');
-        drawQrOnCanvas(c, buildPointQrText(p), 220);
-        const imgData = c.toDataURL('image/png');
-        const mgrs = latLngToMGRS(p.lat, p.lng);
-        const utm = latLngToUTM(p.lat, p.lng).formatted;
-        return `
-          <div class="print-qr-card">
-            <img src="${imgData}" alt="QR" />
-            <div style="font-weight:700;font-size:12px;color:#0D4A38;margin-bottom:2px">${escapeHtml(p.name)}</div>
-            <div style="font-size:10px;color:#B69A6B;font-weight:700;margin-bottom:3px">${escapeHtml(p.sector || 'عام')}</div>
-            <div style="font-size:10px;font-family:monospace;direction:ltr;color:#1E293B">${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}</div>
-            ${showMil ? `<div style="font-size:9px;font-family:monospace;direction:ltr;color:#0D4A38;margin-top:2px">MGRS: ${mgrs}<br/>UTM: ${utm}</div>` : ''}
-          </div>
-        `;
-      }).join('');
-
-      document.getElementById('printSheet').innerHTML = `
-        <div class="print-header">
-          <div style="display:flex;align-items:center;gap:12px">
-            ${logoHtml}
-            <div>
-              <div style="font-size:18px;font-weight:800;color:#0D4A38">قسم العمليات - الإحداثيات</div>
-              <div style="font-size:12px;color:#475569">${escapeHtml(docTitle)}</div>
-            </div>
-          </div>
-          <div style="text-align:left;font-size:11px;color:#334155">
-            <div>عدد النقاط: <strong>${pts.length}</strong></div>
-            <div>التاريخ: ${new Date().toLocaleDateString('ar-SY')}</div>
-          </div>
-        </div>
-        <div class="${layout === '9' ? 'print-grid-9' : 'print-grid-6'}">
-          ${cardsHtml}
-        </div>
-        <div class="print-footer">
-          <span>الجمهورية العربية السورية — قسم العمليات - الإحداثيات</span>
-          <span>طُبع عبر منظومة الإحداثيات الميدانية</span>
-        </div>
-      `;
-
-      closePrintModal();
-      setTimeout(() => window.print(), 200);
     }
 
     // ==================== تصدير ملف KML لألبن كويست برو ====================
@@ -4064,61 +4548,327 @@
         .replace(/'/g, '&apos;');
     }
 
-    function downloadKmlFile(pts, baseName = 'عمليات') {
-      if (!pts || pts.length === 0) { showToast('لا توجد نقاط لتصديرها.', 'warning'); return; }
-      const placemarks = pts.map(p => `
-        <Placemark>
-          <name>${escapeXml(p.name)}</name>
-          <description>${escapeXml(p.desc || '')}</description>
-          <Point><coordinates>${p.lng.toFixed(6)},${p.lat.toFixed(6)},0</coordinates></Point>
-        </Placemark>`).join('\n');
+    function buildKmlBlob(pts, fileName = 'عمليات_الإحداثيات') {
+      if (!pts || pts.length === 0) return null;
+      const cleanTitle = String(fileName || 'عمليات_الإحداثيات').replace(/\.(kml|kmz|ldk|gpx)$/i, '');
 
-      const kml = `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2">
-  <Document>
-    <name>${escapeXml(baseName)}</name>
-${placemarks}
-  </Document>
-</kml>`;
+      // تنظيم النقاط داخل مجلدات (<Folder>) حسب القطاع عند التصدير لألبن كويست برو
+      const bySector = new Map();
+      pts.forEach(p => {
+        const sec = (p.sector || 'عام').trim() || 'عام';
+        if (!bySector.has(sec)) bySector.set(sec, []);
+        bySector.get(sec).push(p);
+      });
 
-      const blob = new Blob([kml], { type: 'application/vnd.google-earth.kml+xml;charset=utf-8' });
-      triggerBlobDownload(blob, `${sanitizeFileName(baseName)}.kml`);
-      showToast(`تم تصدير ملف KML (${pts.length} نقطة) لفتحه في ألبن كويست برو.`, 'success');
+      const buildPlacemarksXml = (list, indent) => list.map(p => `${indent}<Placemark>\n${indent}  <name>${escapeXml(p.name || 'نقطة')}</name>\n${indent}  <description>${escapeXml(p.desc ? `${p.desc} | MGRS: ${latLngToMGRS(p.lat, p.lng)}` : `MGRS: ${latLngToMGRS(p.lat, p.lng)}`)}</description>\n${indent}  <Point>\n${indent}    <coordinates>${Number(p.lng).toFixed(6)},${Number(p.lat).toFixed(6)},0</coordinates>\n${indent}  </Point>\n${indent}</Placemark>`).join('\n');
+
+      let bodyXml = '';
+      if (bySector.size > 1) {
+        const folders = [];
+        bySector.forEach((secPts, secName) => {
+          folders.push(`    <Folder>\n      <name>${escapeXml(secName)}</name>\n${buildPlacemarksXml(secPts, '      ')}\n    </Folder>`);
+        });
+        bodyXml = folders.join('\n');
+      } else {
+        bodyXml = buildPlacemarksXml(pts, '    ');
+      }
+
+      const kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>${escapeXml(cleanTitle)}</name>\n${bodyXml}\n  </Document>\n</kml>`;
+      return new Blob([kml], { type: 'application/vnd.google-earth.kml+xml;charset=utf-8' });
     }
 
-    // ==================== عارض نقاط Master QR عبر الرابط (#v=...) ====================
-    function checkHashViewer() {
-      const hash = window.location.hash || '';
-      if (!hash.startsWith('#v=')) return;
-      try {
-        const b64 = decodeURIComponent(hash.slice(3));
-        const obj = JSON.parse(new TextDecoder().decode(b64ToBytes(b64)));
-        if (obj && Array.isArray(obj.p)) {
-          activeViewerData = {
-            fileName: obj.f || 'نقاط العمليات',
-            points: obj.p.map((item, i) => ({
-              id: makeId(i),
-              name: item[0] || `نقطة ${i + 1}`,
-              lat: Number(item[1]),
-              lng: Number(item[2]),
-              desc: '',
-              sector: 'مستورد من QR'
-            }))
-          };
-          openViewerModal(activeViewerData);
-        }
-      } catch (err) {
-        console.warn('Hash viewer parse error:', err);
+    function downloadKmlFile(pts, fileName = 'عمليات_الإحداثيات') {
+      if (!pts || pts.length === 0) {
+        showToast('لا توجد نقاط لتصديرها كملف KML.', 'warning');
+        return;
       }
+      const cleanTitle = String(fileName || 'عمليات_الإحداثيات').replace(/\.(kml|kmz|ldk|gpx)$/i, '');
+      const blob = buildKmlBlob(pts, cleanTitle);
+      triggerBlobDownload(blob, `${sanitizeFileName(cleanTitle)}.kml`);
+      showToast(`تم تنزيل ملف KML (${pts.length} نقطة) جاهز للاستيراد في ألبن كويست برو.`, 'success');
+    }
+
+    async function shareViewerKmlToAlpineQuest() {
+      const data = activeViewerData;
+      if (!data || !Array.isArray(data.points) || data.points.length === 0) {
+        showToast('لا توجد نقاط لإرسالها.', 'warning');
+        return;
+      }
+      const cleanTitle = String(data.fileName || 'نقاط_العمليات').replace(/\.(kml|kmz|ldk|gpx)$/i, '');
+      const blob = buildKmlBlob(data.points, cleanTitle);
+      const file = new File([blob], `${sanitizeFileName(cleanTitle)}.kml`, { type: 'application/vnd.google-earth.kml+xml' });
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: cleanTitle, text: `ملف KML يحتوي على ${data.points.length} نقطة. اختر ألبن كويست لاستيراده.` });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          console.warn('KML share failed:', err);
+        }
+      }
+
+      triggerBlobDownload(blob, `${sanitizeFileName(cleanTitle)}.kml`);
+      showToast('تعذرت المشاركة المباشرة. تم تنزيل KML؛ افتحه من مدير الملفات واختر ألبن كويست.', 'info');
+    }
+
+    // ==================== طباعة كشف رسمي A4 / PDF ====================
+    function openPrintModal(selectedOnly = false) {
+      if (appState.points.length === 0) {
+        showToast('لا توجد نقاط للطباعة حالياً.', 'warning');
+        return;
+      }
+      const scopeSel = document.getElementById('printScopeSelect');
+      if (scopeSel) {
+        scopeSel.value = (selectedOnly && selectedIds.size > 0) ? 'selected' : 'filtered';
+      }
+      const titleInp = document.getElementById('printDocTitle');
+      if (titleInp && !titleInp.value) {
+        titleInp.value = appState.fileName ? `كشف إحداثيات — ${appState.fileName}` : 'كشف إحداثيات قسم العمليات';
+      }
+      document.getElementById('printModal').classList.remove('hidden');
+    }
+
+    function closePrintModal() {
+      document.getElementById('printModal').classList.add('hidden');
+    }
+
+    async function executeA4Print() {
+      const scope = document.getElementById('printScopeSelect')?.value || 'filtered';
+      const layout = document.getElementById('printLayoutSelect')?.value || '6';
+      const docTitle = (document.getElementById('printDocTitle')?.value || 'كشف إحداثيات قسم العمليات').trim();
+      const includeMil = document.getElementById('printIncludeMilitary')?.checked !== false;
+
+      const pts = scope === 'selected'
+        ? appState.points.filter(p => selectedIds.has(p.id))
+        : getFilteredPoints();
+
+      if (pts.length === 0) {
+        showToast('لا توجد نقاط في النطاق المختار للطباعة.', 'warning');
+        return;
+      }
+
+      const sheet = document.getElementById('printSheet');
+      const logoMarkup = currentLogoSrc
+        ? `<img src="${currentLogoSrc}" alt="الشعار" style="height:56px;width:auto;object-fit:contain;" />`
+        : `<div style="height:56px;width:68px;">${OFFICIAL_EAGLE_SVG}</div>`;
+
+      const cardsHtml = pts.map((p, idx) => {
+        const tmpCanvas = document.createElement('canvas');
+        drawQrOnCanvas(tmpCanvas, buildPointQrText(p), 280);
+        const qrDataUrl = tmpCanvas.toDataURL('image/png');
+        const coordsLine = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
+        const milHtml = includeMil
+          ? `<div style="font-size:9px;font-family:monospace;color:#0D4A38;direction:ltr;margin-top:2px;">MGRS: ${latLngToMGRS(p.lat, p.lng)}</div>
+             <div style="font-size:8.5px;font-family:monospace;color:#64748B;direction:ltr;">UTM: ${latLngToUTM(p.lat, p.lng).formatted}</div>`
+          : '';
+        return `
+          <div class="print-qr-card">
+            <img src="${qrDataUrl}" alt="${escapeHtml(p.name)}" />
+            <div style="font-size:12px;font-weight:700;color:#0D4A38;margin-bottom:2px;">${idx + 1}. ${escapeHtml(p.name)}</div>
+            <div style="font-size:10px;font-weight:700;color:#B69A6B;margin-bottom:3px;">${escapeHtml(p.sector || 'عام')}</div>
+            <div style="font-size:10px;font-family:monospace;color:#1E293B;direction:ltr;">${coordsLine}</div>
+            ${milHtml}
+          </div>
+        `;
+      }).join('');
+
+      sheet.innerHTML = `
+        <div class="print-header">
+          <div style="display:flex;align-items:center;gap:12px;">
+            ${logoMarkup}
+            <div>
+              <div style="font-size:18px;font-weight:800;color:#0D4A38;">قسم العمليات - الإحداثيات</div>
+              <div style="font-size:12px;color:#475569;font-weight:600;">${escapeHtml(docTitle)}</div>
+            </div>
+          </div>
+          <div style="text-align:left;font-size:11px;color:#475569;">
+            <div><strong>التاريخ:</strong> ${new Date().toLocaleDateString('ar-SY')}</div>
+            <div><strong>عدد النقاط:</strong> ${pts.length} نقطة</div>
+          </div>
+        </div>
+        <div class="${layout === '9' ? 'print-grid-9' : 'print-grid-6'}">
+          ${cardsHtml}
+        </div>
+        <div class="print-footer">
+          <span>الجمهورية العربية السورية — وزارة الداخلية — قسم العمليات</span>
+          <span>تم التوليد بتاريخ ${new Date().toLocaleString('ar-SY')}</span>
+        </div>
+      `;
+
+      closePrintModal();
+      setTimeout(() => window.print(), 200);
+    }
+
+    // ==================== عارض نقاط Master QR وبوابة ألبن كويست (#v2= / #v= / #aq=) ====================
+    function getHashOrQueryToken() {
+      const rawHash = window.location.hash || '';
+      if (rawHash.startsWith('#aq=') || rawHash.startsWith('#v2=') || rawHash.startsWith('#v=')) {
+        return rawHash;
+      }
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.has('aq')) return `#aq=${params.get('aq')}`;
+      if (params.has('v2')) return `#v2=${params.get('v2')}`;
+      if (params.has('v')) return `#v=${params.get('v')}`;
+      return rawHash;
+    }
+
+    function checkHashViewer() {
+      const hash = getHashOrQueryToken();
+      if (!hash) return;
+
+      // 1) بوابة نقطة فردية مباشرة لألبن كويست برو (#aq=lat,lng,name)
+      if (hash.startsWith('#aq=')) {
+        try {
+          let raw = hash.slice(4);
+          let fallbackFromPkg = '';
+          const fbIdx = raw.indexOf('&aq_fb=');
+          if (fbIdx !== -1) {
+            try { fallbackFromPkg = decodeURIComponent(raw.slice(fbIdx + 7)); } catch { fallbackFromPkg = raw.slice(fbIdx + 7); }
+            raw = raw.slice(0, fbIdx);
+          }
+          const firstComma = raw.indexOf(',');
+          const secondComma = raw.indexOf(',', firstComma + 1);
+          if (firstComma !== -1) {
+            const lat = parseFloat(raw.slice(0, firstComma));
+            const lng = parseFloat(secondComma === -1 ? raw.slice(firstComma + 1) : raw.slice(firstComma + 1, secondComma));
+            let name = 'نقطة إحداثيات';
+            if (secondComma !== -1) {
+              try { name = decodeURIComponent(raw.slice(secondComma + 1)).trim() || name; }
+              catch { name = raw.slice(secondComma + 1).trim() || name; }
+            }
+            if (isValidLatLng(lat, lng)) {
+              openAqBridgeModal({ name, lat, lng }, fallbackFromPkg);
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn('AQ bridge parse error:', err);
+        }
+      }
+
+      // 2) الصيغة المضغوطة لعارض نقاط الملف (#v2=...)
+      if (hash.startsWith('#v2=')) {
+        try {
+          let rawToken = hash.slice(4).split('&')[0];
+          try { rawToken = decodeURIComponent(rawToken); } catch {}
+          const cleanToken = rawToken.replace(/[^A-Za-z0-9\-_]/g, '');
+          const decoded = new TextDecoder().decode(base64UrlToBytes(cleanToken));
+          const lines = decoded.split('\n').filter(Boolean);
+          if (lines.length >= 2) {
+            const fileName = lines[0] || 'نقاط العمليات';
+            const points = [];
+            for (let i = 1; i < lines.length; i++) {
+              const parts = lines[i].split('\t');
+              if (parts.length >= 3) {
+                const lat = parseFloat(parts[1]);
+                const lng = parseFloat(parts[2]);
+                if (isValidLatLng(lat, lng)) {
+                  points.push({
+                    id: makeId(i),
+                    name: (parts[0] || `نقطة ${i}`).trim(),
+                    lat,
+                    lng,
+                    desc: '',
+                    sector: 'مستلم من QR',
+                    sourceFile: fileName
+                  });
+                }
+              }
+            }
+            if (points.length > 0) {
+              activeViewerData = { fileName, points };
+              openViewerModal(activeViewerData);
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn('Viewer v2 hash parse error:', err);
+        }
+      }
+
+      // 3) الصيغة السابقة لعارض نقاط الملف (#v=...) للتوافق العكسي
+      if (hash.startsWith('#v=')) {
+        try {
+          let rawToken = hash.slice(3).split('&')[0];
+          try { rawToken = decodeURIComponent(rawToken); } catch {}
+          const cleanToken = rawToken.replace(/[^A-Za-z0-9\-_]/g, '');
+          const jsonStr = new TextDecoder().decode(base64UrlToBytes(cleanToken));
+          const parsed = JSON.parse(jsonStr);
+          if (parsed && Array.isArray(parsed.p)) {
+            const fileName = parsed.f || 'نقاط العمليات';
+            const points = parsed.p
+              .filter(item => Array.isArray(item) && isValidLatLng(Number(item[1]), Number(item[2])))
+              .map((item, i) => ({
+                id: makeId(i),
+                name: String(item[0] || `نقطة ${i + 1}`),
+                lat: Number(item[1]),
+                lng: Number(item[2]),
+                desc: '',
+                sector: 'مستلم من QR',
+                sourceFile: fileName
+              }));
+            if (points.length > 0) {
+              activeViewerData = { fileName, points };
+              openViewerModal(activeViewerData);
+            }
+          }
+        } catch (err) {
+          console.warn('Viewer v1 hash parse error:', err);
+        }
+      }
+    }
+    function renderViewerMiniMap(points) {
+      const mapEl = document.getElementById('viewerMiniMap');
+      if (!mapEl || typeof L === 'undefined') return;
+      if (!points || points.length === 0) {
+        mapEl.classList.add('hidden');
+        return;
+      }
+      mapEl.classList.remove('hidden');
+
+      if (!viewerMiniMap) {
+        viewerMiniMap = L.map('viewerMiniMap', { zoomControl: true, attributionControl: false });
+        L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=ar&x={x}&y={y}&z={z}', {
+          subdomains: ['0', '1', '2', '3'],
+          maxZoom: 20
+        }).addTo(viewerMiniMap);
+        viewerMiniMapLayer = L.layerGroup().addTo(viewerMiniMap);
+      }
+
+      viewerMiniMapLayer.clearLayers();
+      const icon = L.divIcon({ className: '', html: '<div class="moi-map-pin"></div>', iconSize: [24, 24], iconAnchor: [12, 24], popupAnchor: [0, -24] });
+
+      points.forEach((p, i) => {
+        const m = L.marker([p.lat, p.lng], { icon }).addTo(viewerMiniMapLayer);
+        m.bindPopup(`<div style="font-weight:700;color:#0D4A38;font-size:12px;">${i + 1}. ${escapeHtml(p.name)}</div><div style="font-size:10px;font-family:monospace;direction:ltr;">${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}</div>`);
+      });
+
+      setTimeout(() => {
+        if (!viewerMiniMap) return;
+        viewerMiniMap.invalidateSize({ animate: false });
+        if (points.length === 1) {
+          viewerMiniMap.setView([points[0].lat, points[0].lng], 16, { animate: false });
+        } else {
+          const clusters = buildMapClusters(points, 25000);
+          const focusPts = (clusters.length > 0 && clusters[0].points.length > 0) ? clusters[0].points : points;
+          const b = L.latLngBounds(focusPts.map(p => [p.lat, p.lng]));
+          viewerMiniMap.fitBounds(b, { padding: [24, 24], maxZoom: 17, animate: false });
+        }
+      }, 180);
     }
 
     function openViewerModal(data) {
       document.getElementById('viewerTitle').textContent = data.fileName || 'نقاط ملف العمليات';
-      document.getElementById('viewerSubtitle').textContent = `إجمالي النقاط: ${data.points.length}`;
+      document.getElementById('viewerSubtitle').textContent = `إجمالي النقاط المستلمة: ${data.points.length} نقطة`;
+      const pkgSel = document.getElementById('viewerAlpinePkgSelect');
+      const activePkg = getPreferredAlpinePackage();
+      if (pkgSel) pkgSel.value = activePkg;
+
       const list = document.getElementById('viewerPointsList');
       list.innerHTML = data.points.map((p, i) => {
-        const geoHref = `geo:${p.lat.toFixed(6)},${p.lng.toFixed(6)}?q=${p.lat.toFixed(6)},${p.lng.toFixed(6)}(${encodeURIComponent(p.name)})`;
-        const gmapsHref = `https://maps.google.com/?q=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
+        const alpineHref = buildAlpineIntentHref(p.lat, p.lng, p.name, activePkg, false);
+        const geoIntentHref = buildAlpineIntentHref(p.lat, p.lng, p.name, activePkg, true);
         return `
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
             <div class="min-w-0">
@@ -4126,17 +4876,104 @@ ${placemarks}
               <div class="text-[11px] font-mono text-slate-600" dir="ltr">${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}</div>
             </div>
             <div class="flex gap-1.5 shrink-0">
-              <a href="${geoHref}" class="px-2.5 py-1.5 rounded-lg bg-moi-primary text-white text-[11px] font-bold">ألبن كويست</a>
-              <a href="${gmapsHref}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-moi-goldSoft text-moi-primary text-[11px] font-bold">خرائط</a>
+              <a href="${alpineHref}" class="px-2.5 py-1.5 rounded-lg bg-moi-primary hover:bg-moi-emerald text-white text-[11px] font-bold">ألبن كويست</a>
+              <a href="${geoIntentHref}" class="px-2 py-1.5 rounded-lg bg-moi-goldSoft text-moi-primary text-[11px] font-bold" title="فتح بديل geo لألبن كويست">geo</a>
             </div>
           </div>
         `;
       }).join('');
       document.getElementById('viewerModal').classList.remove('hidden');
+      renderViewerMiniMap(data.points);
+    }
+
+    function openAqBridgeModal(point, fallbackFromPkg = '') {
+      if (!point || !isValidLatLng(point.lat, point.lng)) return;
+      activeBridgePoint = point;
+      const latStr = point.lat.toFixed(6);
+      const lngStr = point.lng.toFixed(6);
+
+      document.getElementById('aqBridgeName').textContent = point.name || 'نقطة إحداثيات';
+      document.getElementById('aqBridgeCoords').textContent = `${latStr}, ${lngStr}`;
+      document.getElementById('aqBridgeMgrs').textContent = `MGRS: ${latLngToMGRS(point.lat, point.lng)}`;
+      document.getElementById('aqBridgeUtm').textContent = `UTM: ${latLngToUTM(point.lat, point.lng).formatted}`;
+
+      document.getElementById('aqBridgeProBtn').href = buildAlpineIntentHref(point.lat, point.lng, point.name, 'psyberia.alpinequest.full', false);
+      document.getElementById('aqBridgeFreeBtn').href = buildAlpineIntentHref(point.lat, point.lng, point.name, 'psyberia.alpinequest.free', false);
+      document.getElementById('aqBridgeGeoBtn').href = getGeoHref(point.lat, point.lng, point.name);
+      document.getElementById('aqBridgeGmapsBtn').href = `https://maps.google.com/?q=${latStr},${lngStr}`;
+
+      const fbAlert = document.getElementById('aqBridgeFallbackAlert');
+      if (fbAlert) {
+        if (fallbackFromPkg) {
+          const pkgLabel = fallbackFromPkg === 'psyberia.alpinequest.full'
+            ? 'النسخة الكاملة (Pro)'
+            : (fallbackFromPkg === 'psyberia.alpinequest.free' ? 'نسخة Lite / المعدّلة' : fallbackFromPkg);
+          fbAlert.textContent = `لم يتم العثور على ${pkgLabel} بهذا المعرّف على جهازك. جرّب الزر الآخر أو اضغط "تنزيل ملف KML للنقطة" لفتحها في أي نسخة ألبن كويست مضمون 100%.`;
+          fbAlert.classList.remove('hidden');
+        } else {
+          fbAlert.classList.add('hidden');
+        }
+      }
+
+      renderLogoSlots();
+      document.getElementById('aqBridgeModal').classList.remove('hidden');
+    }
+
+    function copyAqBridgeCoords() {
+      if (!activeBridgePoint) return;
+      copyText(`${activeBridgePoint.lat.toFixed(6)}, ${activeBridgePoint.lng.toFixed(6)}`, 'تم نسخ الإحداثيات');
+    }
+
+    function closeAqBridgeModal() {
+      document.getElementById('aqBridgeModal').classList.add('hidden');
+      if (window.location.hash.startsWith('#aq=')) {
+        const base = getEffectiveAppBaseUrl() || window.location.href.split('#')[0];
+        history.replaceState(null, '', base);
+      }
+    }
+
+    function downloadAqBridgeKml() {
+      if (!activeBridgePoint) return;
+      downloadKmlFile([activeBridgePoint], activeBridgePoint.name || 'نقطة_عمليات');
+    }
+
+    async function saveBridgePointToApp() {
+      if (!activeBridgePoint) return;
+      const targetFile = 'نقاط_مستلمة_QR.kml';
+      appState.points.unshift({
+        id: makeId(appState.points.length),
+        name: activeBridgePoint.name,
+        lat: activeBridgePoint.lat,
+        lng: activeBridgePoint.lng,
+        desc: 'تم الاستلام عبر رابط QR المباشر',
+        sector: 'مستلم من QR',
+        sourceFile: targetFile
+      });
+      expandedGroups.add(targetFile);
+      if (!appState.fileName) appState.fileName = targetFile;
+      appState.importedAt = new Date().toLocaleString('ar-SY');
+      await saveToStorage();
+      updateUI();
+      showToast(`تم حفظ "${activeBridgePoint.name}" في نقاطك.`, 'success');
     }
 
     function closeViewerModal() {
       document.getElementById('viewerModal').classList.add('hidden');
+      if (window.location.hash.startsWith('#v=') || window.location.hash.startsWith('#v2=')) {
+        const base = getEffectiveAppBaseUrl() || window.location.href.split('#')[0];
+        history.replaceState(null, '', base);
+      }
+    }
+
+    async function importViewerPointsToApp() {
+      if (!activeViewerData || !activeViewerData.points || activeViewerData.points.length === 0) return;
+      const bundle = {
+        points: activeViewerData.points,
+        fileName: activeViewerData.fileName || 'نقاط_مستلمة_QR.kml',
+        importedAt: new Date().toLocaleString('ar-SY')
+      };
+      await applyImportBundle(bundle, appState.points.length > 0 ? 'merge' : 'replace');
+      closeViewerModal();
     }
 
     // ==================== أدوات مساعدة وإشعارات ====================
@@ -4173,24 +5010,8 @@ ${placemarks}
       return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '');
     }
 
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      if (!container) return;
-      const styles = {
-        success: 'bg-moi-primary text-white border-moi-gold/60',
-        error: 'bg-red-700 text-white border-red-400/60',
-        warning: 'bg-amber-700 text-white border-amber-400/60',
-        info: 'bg-slate-800 text-white border-slate-600'
-      };
-      const toast = document.createElement('div');
-      toast.className = `toast-anim pointer-events-auto rounded-xl border px-4 py-3 shadow-xl text-xs font-bold flex items-center justify-between gap-3 ${styles[type] || styles.info}`;
-      toast.innerHTML = `<span class="leading-relaxed">${escapeHtml(message)}</span><button type="button" onclick="this.parentElement.remove()" class="text-white/75 hover:text-white shrink-0 cursor-pointer">✕</button>`;
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transition = 'opacity 0.25s ease';
-        setTimeout(() => toast.remove(), 260);
-      }, 3600);
+    function escapeAttrJs(str) {
+      return escapeHtml(escapeJsStr(str));
     }
   </script>
 </body>
