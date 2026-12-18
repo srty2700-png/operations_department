@@ -365,9 +365,20 @@
   <!-- الهيكل الرئيسي المنقسم -->
   <div id="appRoot" class="min-h-screen flex flex-col lg:flex-row">
 
-    <!-- ==================== اللوحة الجانبية للعلامة التجارية (شاشات الحاسوب) ==================== -->
-    <aside class="hidden lg:flex lg:w-[370px] xl:w-[400px] lg:sticky lg:top-0 lg:h-screen shrink-0 brand-panel flex-col items-center justify-between p-6 xl:p-7 overflow-y-auto">
-      <div class="brand-card w-full p-6 text-center relative z-10 flex flex-col items-center">
+    <!-- خلفية معتمة للقائمة الجانبية على الجوال -->
+    <div id="mobileSidebarBackdrop" onclick="closeMobileSidebar()" class="hidden lg:hidden fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm transition-opacity duration-300 opacity-0"></div>
+
+    <!-- ==================== اللوحة الجانبية للعلامة التجارية (حاسوب + قائمة منزلقة للجوال) ==================== -->
+    <aside id="mainSidebar" class="fixed inset-y-0 right-0 z-[70] w-[86vw] max-w-[350px] translate-x-full invisible lg:visible lg:translate-x-0 lg:w-[370px] xl:w-[400px] lg:sticky lg:top-0 lg:h-screen shrink-0 brand-panel flex flex-col items-center justify-between p-5 sm:p-6 xl:p-7 overflow-y-auto transition-transform duration-300 ease-out shadow-2xl lg:shadow-none">
+      <!-- شريط إغلاق القائمة الجانبية في الجوال -->
+      <div class="lg:hidden w-full flex items-center justify-between mb-3 relative z-10">
+        <span class="text-xs font-bold text-moi-goldLight">القائمة الجانبية</span>
+        <button type="button" onclick="closeMobileSidebar()" aria-label="إغلاق القائمة الجانبية" class="w-9 h-9 rounded-xl bg-black/30 hover:bg-black/50 text-white border border-moi-gold/40 flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="brand-card w-full p-5 sm:p-6 text-center relative z-10 flex flex-col items-center">
 
         <!-- الشعار الرسمي مع زر رفع شعار مخصص -->
         <div class="brand-logo-wrap mb-4">
@@ -476,12 +487,15 @@
       <!-- ترويسة الجوال العلوية الثابتة -->
       <header class="lg:hidden sticky top-0 z-40 brand-panel shadow-md">
         <div class="relative z-10 px-3 py-2.5 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <button type="button" onclick="toggleMobileSidebar()" aria-label="فتح القائمة الجانبية" title="فتح القائمة الجانبية" class="w-9 h-9 rounded-xl bg-black/25 hover:bg-black/40 border border-moi-gold/55 text-moi-goldLight flex items-center justify-center shrink-0 cursor-pointer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
             <button type="button" onclick="triggerLogoInput()" class="mobile-logo-wrap shrink-0" title="تغيير الشعار">
-              <div class="logo-slot w-10 h-8 flex items-center justify-center"></div>
+              <div class="logo-slot w-9 h-7 flex items-center justify-center"></div>
             </button>
             <div class="min-w-0">
-              <div class="text-sm font-bold text-white truncate">قسم العمليات - الإحداثيات</div>
+              <div class="text-[13px] font-bold text-white truncate">قسم العمليات - الإحداثيات</div>
               <div id="mobileNetStatus" class="text-[10px] text-moi-goldLight flex items-center gap-1 truncate">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
                 <span>منظومة الإحداثيات الميدانية</span>
@@ -490,15 +504,15 @@
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="togglePrivacyMode()" title="إخفاء/إظهار الإحداثيات" class="w-9 h-9 rounded-xl bg-black/25 border border-white/20 text-slate-200 flex items-center justify-center">
+            <button type="button" onclick="togglePrivacyMode()" title="إخفاء/إظهار الإحداثيات" class="w-8 h-8 rounded-xl bg-black/25 border border-white/20 text-slate-200 flex items-center justify-center">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
             </button>
-            <button type="button" onclick="openSecurityModal()" title="الأمان والقفل" class="w-9 h-9 rounded-xl bg-black/25 border border-moi-gold/40 text-moi-goldLight flex items-center justify-center">
+            <button type="button" onclick="openSecurityModal()" title="الأمان والقفل" class="w-8 h-8 rounded-xl bg-black/25 border border-moi-gold/40 text-moi-goldLight flex items-center justify-center">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             </button>
-            <div class="bg-black/25 border border-moi-gold/40 rounded-xl px-2.5 py-1 text-center">
+            <div class="bg-black/25 border border-moi-gold/40 rounded-xl px-2 py-1 text-center">
               <div class="text-[9px] text-moi-goldLight leading-none">النقاط</div>
-              <div id="mobileHeaderCount" class="text-sm font-extrabold text-white leading-tight mt-0.5">0</div>
+              <div id="mobileHeaderCount" class="text-xs font-extrabold text-white leading-tight mt-0.5">0</div>
             </div>
           </div>
         </div>
@@ -1183,6 +1197,7 @@
       setupNetworkListeners();
       setupFileInputAndDnD();
       setupIdleAutoLock();
+      setupMobileSidebarInteractions();
 
       const meta = getSecurityMeta();
       if (meta && meta.enabled) {
@@ -1199,6 +1214,83 @@
     window.addEventListener('hashchange', () => {
       if (!isAppLocked) checkHashViewer();
     });
+
+    // ==================== القائمة الجانبية المنزلقة للجوال ====================
+    let isMobileSidebarOpen = false;
+
+    function openMobileSidebar() {
+      if (window.innerWidth >= 1024) return;
+      const sidebar = document.getElementById('mainSidebar');
+      const backdrop = document.getElementById('mobileSidebarBackdrop');
+      if (!sidebar || !backdrop) return;
+      isMobileSidebarOpen = true;
+      backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        sidebar.classList.remove('translate-x-full', 'invisible');
+        sidebar.classList.add('translate-x-0', 'visible');
+      });
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeMobileSidebar() {
+      const sidebar = document.getElementById('mainSidebar');
+      const backdrop = document.getElementById('mobileSidebarBackdrop');
+      if (!sidebar || !backdrop) return;
+      isMobileSidebarOpen = false;
+      backdrop.classList.add('opacity-0');
+      sidebar.classList.remove('translate-x-0', 'visible');
+      sidebar.classList.add('translate-x-full');
+      document.body.style.overflow = '';
+      setTimeout(() => {
+        if (!isMobileSidebarOpen) {
+          backdrop.classList.add('hidden');
+          if (window.innerWidth < 1024) sidebar.classList.add('invisible');
+        }
+      }, 300);
+    }
+
+    function toggleMobileSidebar() {
+      if (isMobileSidebarOpen) closeMobileSidebar();
+      else openMobileSidebar();
+    }
+
+    function setupMobileSidebarInteractions() {
+      const sidebar = document.getElementById('mainSidebar');
+      if (!sidebar) return;
+
+      // إغلاق القائمة تلقائياً عند الضغط على أي زر داخلها في شاشة الجوال
+      sidebar.addEventListener('click', (e) => {
+        if (window.innerWidth >= 1024) return;
+        const btn = e.target.closest('button');
+        if (btn && !btn.getAttribute('aria-label')?.includes('إغلاق القائمة')) {
+          setTimeout(() => closeMobileSidebar(), 60);
+        }
+      });
+
+      // دعم السحب لليمين لإغلاق القائمة الجانبية على الجوال
+      let touchStartX = 0;
+      let touchStartY = 0;
+      sidebar.addEventListener('touchstart', (e) => {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      sidebar.addEventListener('touchend', (e) => {
+        if (!isMobileSidebarOpen) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
+        if (dx > 65 && dy < 70) closeMobileSidebar();
+      }, { passive: true });
+
+      // إغلاق عند تغيير حجم الشاشة إلى الحاسوب أو الضغط على Escape
+      window.addEventListener('resize', () => {
+        if (window.innerWidth >= 1024 && isMobileSidebarOpen) closeMobileSidebar();
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && isMobileSidebarOpen) closeMobileSidebar();
+      });
+    }
 
     // ==================== PWA والعمل بدون إنترنت ====================
     function initPWA() {
